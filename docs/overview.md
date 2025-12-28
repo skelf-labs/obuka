@@ -28,14 +28,28 @@ Together these components target **1.4×–1.7× step throughput**, **25–40 
 - **Applied ML**: teams validating numerics, convergence, and downstream eval metrics.
 - **Finance/Ops**: consumers of ROI outputs to forecast GPU spend reduction.
 
-## Document map
-- `docs/implementation-plan.md` — roadmap and governance.
+## Document Map
+
+### Design & Architecture
 - `docs/system-architecture.md` — unified control plane, agents, messaging, storage, and FFI interfaces.
-- `docs/topology-aware-comms.md` — TAC design & ops considerations.
-- `docs/fp8-unification.md` — FP8 policy, APIs, and testing.
-- `docs/async-gradient-overlap.md` — overlap engine architecture.
-- `docs/economics-and-roi.md` — economic model and measurement methodology.
+- `docs/implementation-plan.md` — roadmap and governance.
 - `docs/research-plan.md` — validation priorities, experiments, and decision checkpoints.
-- `docs/infrastructure-access.md` — required environments, permissions, and tooling for development.
+
+### Feature Documentation
+- `docs/topology-aware-comms.md` — TAC design & ops considerations.
+- `docs/async-gradient-overlap.md` — overlap engine architecture.
+- `docs/fp8-unification.md` — FP8 policy, APIs, and testing.
+- `docs/economics-and-roi.md` — economic model and measurement methodology.
+
+### Operations & Deployment
+- `docs/deployment.md` — deploying coordinator and agents in production.
+- `docs/configuration.md` — configuration reference for all components.
+- `docs/security.md` — authentication, encryption, and security hardening.
+- `docs/api-reference.md` — HTTP API and NNG protocol reference.
+- `docs/troubleshooting.md` — common issues and debugging guide.
+
+### Development
+- `docs/testing.md` — integration tests, E2E tests, and test utilities.
+- `docs/infrastructure-access.md` — required environments, permissions, and tooling.
 
 Use this overview as a landing page, then dive into feature-specific docs for implementation detail.

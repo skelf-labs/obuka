@@ -1,0 +1,91 @@
+[package]
+name = "gpu-aware-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/coordinator",
+    "crates/agent",
+    "crates/common",
+    "crates/protocol",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/dipankar/obuka"
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.41", features = ["full"] }
+
+# Messaging
+nng = "1.0"
+
+# Storage
+sled = "0.34"
+
+# Serialization
+rkyv = { version = "0.7", features = ["validation"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+
+# Consensus
+openraft = { version = "0.9", features = ["serde"] }
+
+# Crypto
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+rand = "0.8"
+hex = "0.4"
+sha2 = "0.10"
+aes-gcm = "0.10"
+hkdf = "0.12"
+
+# HTTP/gRPC
+axum = "0.7"
+tonic = "0.12"
+prost = "0.13"
+
+# TLS
+rustls = "0.23"
+tokio-rustls = "0.26"
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+metrics = "0.24"
+metrics-exporter-prometheus = "0.16"
+
+# Error handling
+thiserror = "2.0"
+anyhow = "1.0"
+
+# CLI
+clap = { version = "4.5", features = ["derive", "env"] }
+
+# Testing
+tokio-test = "0.4"
+
+# Internal crates
+gpu-aware-common = { path = "crates/common" }
+gpu-aware-protocol = { path = "crates/protocol" }
+
+# Root package dev-dependencies for integration tests
+[dev-dependencies]
+tokio = { workspace = true }
+nng = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { version = "0.12", features = ["json"] }
+tempfile = "3"
+futures = "0.3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

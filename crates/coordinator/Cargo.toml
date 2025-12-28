@@ -1,0 +1,73 @@
+[package]
+name = "gpu-aware-coordinator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Coordinator service for the GPU-aware training stack"
+
+[[bin]]
+name = "gpu-aware-coordinator"
+path = "src/main.rs"
+
+[dependencies]
+# Internal crates
+gpu-aware-common.workspace = true
+gpu-aware-protocol.workspace = true
+
+# Async runtime
+tokio.workspace = true
+
+# Messaging
+nng.workspace = true
+
+# Storage
+sled.workspace = true
+
+# Serialization
+rkyv.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+# Consensus
+openraft.workspace = true
+
+# Crypto
+ed25519-dalek.workspace = true
+rand.workspace = true
+hex.workspace = true
+sha2.workspace = true
+
+# HTTP/gRPC
+axum.workspace = true
+tonic.workspace = true
+prost.workspace = true
+tower-http = { version = "0.5", features = ["fs", "cors"] }
+rust-embed = { version = "8.2", features = ["include-exclude", "interpolate-folder-path"] }
+mime_guess = "2.0"
+
+# TLS
+rustls.workspace = true
+tokio-rustls.workspace = true
+
+# Observability
+tracing.workspace = true
+tracing-subscriber.workspace = true
+metrics.workspace = true
+metrics-exporter-prometheus.workspace = true
+
+# Error handling
+thiserror.workspace = true
+anyhow.workspace = true
+
+# CLI
+clap.workspace = true
+
+# HTTP client for status checks
+reqwest = { version = "0.12", features = ["json"] }
+
+[dev-dependencies]
+tokio-test.workspace = true
+
+[build-dependencies]
+tonic-build = "0.12"
