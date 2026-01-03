@@ -1,0 +1,70 @@
+{{- if .Values.agent.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "gpu-aware.fullname" . }}-agent
+  labels:
+    {{- include "gpu-aware.agent.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "gpu-aware.agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "gpu-aware.agent.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
+      {{- with .Values.agent.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agent.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.global.securityContext | nindent 12 }}
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: GPU_AWARE_NODE_ID
+              value: "$(NODE_NAME)"
+            - name: GPU_AWARE_COORDINATOR_ADDR
+              value: "tcp://{{ include "gpu-aware.fullname" . }}-coordinator.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.coordinator.service.nngPort }}"
+            - name: GPU_AWARE_IPC_PATH
+              value: "{{ .Values.agent.ipcPath }}/agent.ipc"
+            - name: RUST_LOG
+              value: {{ include "gpu-aware.logLevel" . | quote }}
+            {{- with .Values.agent.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          command:
+            - gpu-aware-agent
+            - run
+            - --coordinator
+            - tcp://{{ include "gpu-aware.fullname" . }}-coordinator.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.coordinator.service.nngPort }}
+            - --ipc-path
+            - {{ .Values.agent.ipcPath }}/agent.ipc
+          volumeMounts:
+            - name: ipc
+              mountPath: {{ .Values.agent.ipcPath }}
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+      volumes:
+        - name: ipc
+          hostPath:
+            path: {{ .Values.agent.ipcPath }}
+            type: DirectoryOrCreate
+{{- end }}

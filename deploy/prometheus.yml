@@ -1,0 +1,28 @@
+# Prometheus configuration for GPU-aware training stack
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Coordinator metrics
+  - job_name: 'coordinator'
+    static_configs:
+      - targets:
+          - 'coordinator-1:8080'
+          - 'coordinator-2:8080'
+          - 'coordinator-3:8080'
+    metrics_path: /metrics
+
+  # Agent metrics (if exposed)
+  - job_name: 'agent'
+    static_configs:
+      - targets:
+          - 'agent-1:8081'
+          - 'agent-2:8081'
+    metrics_path: /metrics
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

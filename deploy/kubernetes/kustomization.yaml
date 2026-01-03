@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gpu-aware
+
+resources:
+  - namespace.yaml
+  - coordinator-statefulset.yaml
+  - agent-daemonset.yaml
+
+commonLabels:
+  app.kubernetes.io/part-of: gpu-aware-training
+  app.kubernetes.io/managed-by: kustomize

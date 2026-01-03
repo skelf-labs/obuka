@@ -1,0 +1,137 @@
+# GPU-Aware Training Stack Helm Values
+
+# Coordinator configuration
+coordinator:
+  # Number of coordinator replicas (should be odd: 1, 3, or 5)
+  replicas: 3
+
+  image:
+    repository: gpu-aware-coordinator
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  # Resource requests and limits
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  # Persistent storage
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""  # Use default if empty
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    httpPort: 8080
+    nngPort: 9090
+    raftPort: 9091
+
+  # TLS configuration
+  tls:
+    enabled: false
+    certSecretName: coordinator-tls
+    # If using cert-manager:
+    # certManager:
+    #   issuerRef:
+    #     name: letsencrypt-prod
+    #     kind: ClusterIssuer
+
+  # API authentication
+  auth:
+    enabled: false
+    # apiKey: ""  # Set via --set or external secret
+
+  # Feature flags
+  features:
+    tac: true
+    ago: true
+    fp8: true
+
+  # Pod configuration
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+  # Additional environment variables
+  extraEnv: []
+
+# Agent configuration
+agent:
+  # Enable agent DaemonSet
+  enabled: true
+
+  image:
+    repository: gpu-aware-agent
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  # Resource requests and limits
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Node selector for GPU nodes
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+
+  # Tolerations for GPU nodes
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+
+  # IPC socket path on host
+  ipcPath: /var/run/gpu-aware
+
+  # Additional environment variables
+  extraEnv: []
+
+# Monitoring configuration
+monitoring:
+  # Enable ServiceMonitor for Prometheus Operator
+  serviceMonitor:
+    enabled: false
+    interval: 15s
+    labels: {}
+
+  # Enable Grafana dashboard ConfigMap
+  grafanaDashboard:
+    enabled: false
+    labels:
+      grafana_dashboard: "1"
+
+# Logging configuration
+logging:
+  level: info
+  # Override for specific components
+  # e.g., "info,gpu_aware_coordinator=debug"
+  filter: ""
+
+# Global settings
+global:
+  # Image pull secrets
+  imagePullSecrets: []
+
+  # Pod security context
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+
+  # Container security context
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL

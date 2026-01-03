@@ -40,6 +40,7 @@ sha2.workspace = true
 
 # HTTP/gRPC
 axum.workspace = true
+axum-server.workspace = true
 tonic.workspace = true
 prost.workspace = true
 tower-http = { version = "0.5", features = ["fs", "cors"] }
@@ -48,6 +49,7 @@ mime_guess = "2.0"
 
 # TLS
 rustls.workspace = true
+rustls-pemfile.workspace = true
 tokio-rustls.workspace = true
 
 # Observability

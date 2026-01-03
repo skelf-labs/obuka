@@ -330,7 +330,7 @@ impl AgoPlanner {
         // Estimate number of buckets
         let num_buckets = if let Some(info) = model_info {
             let total_grad_bytes: u64 = info.layers.iter().map(|l| l.grad_bytes).sum();
-            ((total_grad_bytes + bucket_size_bytes - 1) / bucket_size_bytes) as u32
+            total_grad_bytes.div_ceil(bucket_size_bytes) as u32
         } else {
             16 // Default assumption
         };

@@ -1,20 +1,24 @@
 //! PUB/SUB server for broadcasting to agents.
 
+use std::sync::Arc;
+
+use gpu_aware_protocol::OptionalEncryption;
 use nng::options::Options;
 use nng::{Protocol, Socket};
-use tracing::{debug, info};
+use tracing::{debug, error, info};
 
 /// PUB/SUB server for coordinator broadcasts.
 #[derive(Clone)]
 #[allow(dead_code)]
 pub struct PubSubServer {
     socket: Socket,
+    encryption: Arc<OptionalEncryption>,
 }
 
 #[allow(dead_code)]
 impl PubSubServer {
-    /// Create a new PUB/SUB server.
-    pub fn new(addr: &str) -> Result<Self, nng::Error> {
+    /// Create a new PUB/SUB server with optional encryption.
+    pub fn new(addr: &str, api_key: Option<&str>) -> Result<Self, nng::Error> {
         let socket = Socket::new(Protocol::Pub0)?;
 
         // Set socket options
@@ -22,24 +26,50 @@ impl PubSubServer {
 
         // Listen on the address
         socket.listen(addr)?;
-        info!(addr = %addr, "PUB/SUB server listening");
 
-        Ok(Self { socket })
+        // Create encryption (uses api_key as shared secret)
+        let encryption = OptionalEncryption::new(api_key)
+            .map_err(|_| nng::Error::Internal)?;
+
+        info!(
+            addr = %addr,
+            encrypted = encryption.is_enabled(),
+            "PUB/SUB server listening"
+        );
+
+        Ok(Self {
+            socket,
+            encryption: Arc::new(encryption),
+        })
     }
 
-    /// Publish a message to a topic.
+    /// Publish a message to a topic (encrypts payload if encryption enabled).
     pub fn publish(&self, topic: &str, data: &[u8]) -> Result<(), nng::Error> {
+        // Encrypt the data payload if encryption is enabled
+        let encrypted_data = match self.encryption.encrypt(data) {
+            Ok(enc) => enc,
+            Err(e) => {
+                error!(error = %e, topic = %topic, "Failed to encrypt PUB/SUB message");
+                return Err(nng::Error::Internal);
+            }
+        };
+
         // NNG PUB/SUB uses topic prefix matching
-        // Format: <topic>\0<data>
-        let mut msg = Vec::with_capacity(topic.len() + 1 + data.len());
+        // Format: <topic>\0<encrypted_data>
+        let mut msg = Vec::with_capacity(topic.len() + 1 + encrypted_data.len());
         msg.extend_from_slice(topic.as_bytes());
         msg.push(0);
-        msg.extend_from_slice(data);
+        msg.extend_from_slice(&encrypted_data);
 
         let nng_msg = nng::Message::from(msg.as_slice());
         self.socket.send(nng_msg)?;
 
-        debug!(topic = %topic, len = data.len(), "Published message");
+        debug!(
+            topic = %topic,
+            len = data.len(),
+            encrypted = self.encryption.is_enabled(),
+            "Published message"
+        );
         Ok(())
     }
 

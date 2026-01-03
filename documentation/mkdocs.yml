@@ -1,0 +1,105 @@
+site_name: GPU-Aware Training Stack
+site_description: High-performance distributed training with topology-aware collectives, async gradient overlap, and unified FP8 precision
+site_url: https://obuka.readthedocs.io
+repo_url: https://github.com/your-org/obuka
+repo_name: your-org/obuka
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.expand
+    - navigation.indexes
+    - toc.follow
+    - toc.integrate
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - admonition
+  - tables
+  - attr_list
+  - md_in_html
+  - def_list
+  - toc:
+      permalink: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/your-org/obuka
+  version:
+    provider: mike
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - getting-started/index.md
+    - Installation: getting-started/installation.md
+    - Quickstart: getting-started/quickstart.md
+    - Overview: getting-started/overview.md
+  - Features:
+    - features/index.md
+    - Topology-Aware Collectives: features/topology-aware-collectives.md
+    - Async Gradient Overlap: features/async-gradient-overlap.md
+    - FP8 Unification: features/fp8-unification.md
+  - Operations:
+    - operations/index.md
+    - Deployment: operations/deployment.md
+    - Configuration: operations/configuration.md
+    - Security: operations/security.md
+    - Troubleshooting: operations/troubleshooting.md
+  - Development:
+    - development/index.md
+    - Architecture: development/architecture.md
+    - Testing: development/testing.md
+    - API Reference: development/api-reference.md
+    - Contributing: development/contributing.md
+  - Reference:
+    - reference/index.md
+    - CLI Reference: reference/cli.md
+    - Python SDK: reference/python-sdk.md
+    - Economics & ROI: reference/economics-roi.md
+
+copyright: Copyright &copy; 2024-2025 GPU-Aware Training Stack Contributors

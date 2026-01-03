@@ -5,6 +5,45 @@ use std::path::Path;
 
 use crate::error::{Error, Result};
 
+/// Resolve environment variable references in a string.
+/// Supports ${VAR} syntax - if VAR is set, replaces with its value.
+/// If VAR is not set, leaves the reference unchanged.
+fn resolve_env_vars(value: &str) -> String {
+    let mut result = value.to_string();
+    let mut start = 0;
+
+    while let Some(dollar_pos) = result[start..].find("${") {
+        let abs_pos = start + dollar_pos;
+        if let Some(close_pos) = result[abs_pos..].find('}') {
+            let var_start = abs_pos + 2;
+            let var_end = abs_pos + close_pos;
+            let var_name = &result[var_start..var_end];
+
+            if let Ok(var_value) = std::env::var(var_name) {
+                result = format!(
+                    "{}{}{}",
+                    &result[..abs_pos],
+                    var_value,
+                    &result[var_end + 1..]
+                );
+                start = abs_pos + var_value.len();
+            } else {
+                // Variable not set, skip past this reference
+                start = var_end + 1;
+            }
+        } else {
+            break;
+        }
+    }
+
+    result
+}
+
+/// Resolve environment variables in optional string fields.
+fn resolve_optional_env(value: &Option<String>) -> Option<String> {
+    value.as_ref().map(|s| resolve_env_vars(s))
+}
+
 /// Main configuration structure.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
@@ -54,12 +93,27 @@ impl Config {
                 e
             ))
         })?;
-        Self::from_str(&content)
+        Self::parse_toml(&content)
     }
 
     /// Parse configuration from a TOML string.
-    pub fn from_str(content: &str) -> Result<Self> {
-        toml::from_str(content).map_err(|e| Error::config(format!("failed to parse config: {}", e)))
+    pub fn parse_toml(content: &str) -> Result<Self> {
+        let mut config: Config = toml::from_str(content).map_err(|e| Error::config(format!("failed to parse config: {}", e)))?;
+        config.resolve_env_vars();
+        Ok(config)
+    }
+
+    /// Resolve environment variable references in secret fields.
+    /// Supports ${VAR} syntax for api_key, auth_token, cert/key paths.
+    pub fn resolve_env_vars(&mut self) {
+        // Resolve coordinator secrets
+        self.coordinator.api_key = resolve_optional_env(&self.coordinator.api_key);
+        self.coordinator.tls.cert_path = resolve_optional_env(&self.coordinator.tls.cert_path);
+        self.coordinator.tls.key_path = resolve_optional_env(&self.coordinator.tls.key_path);
+        self.coordinator.tls.client_ca_path = resolve_optional_env(&self.coordinator.tls.client_ca_path);
+
+        // Resolve agent secrets
+        self.agent.auth_token = resolve_optional_env(&self.agent.auth_token);
     }
 }
 
@@ -94,6 +148,35 @@ pub struct CoordinatorConfig {
     /// If not set, authentication is disabled.
     #[serde(default)]
     pub api_key: Option<String>,
+
+    /// TLS configuration for HTTPS.
+    #[serde(default)]
+    pub tls: TlsConfig,
+}
+
+/// TLS configuration for HTTPS connections.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TlsConfig {
+    /// Enable TLS for HTTP API.
+    #[serde(default)]
+    pub enabled: bool,
+
+    /// Path to the TLS certificate file (PEM format).
+    #[serde(default)]
+    pub cert_path: Option<String>,
+
+    /// Path to the TLS private key file (PEM format).
+    #[serde(default)]
+    pub key_path: Option<String>,
+
+    /// Path to the CA certificate for client verification (mTLS).
+    /// If set, client certificates will be required and verified.
+    #[serde(default)]
+    pub client_ca_path: Option<String>,
+
+    /// Require client certificate (mTLS).
+    #[serde(default)]
+    pub require_client_cert: bool,
 }
 
 impl Default for CoordinatorConfig {
@@ -106,6 +189,7 @@ impl Default for CoordinatorConfig {
             heartbeat_ms: default_heartbeat_ms(),
             election_timeout_ms: default_election_timeout_ms(),
             api_key: None,
+            tls: TlsConfig::default(),
         }
     }
 }
@@ -518,10 +602,48 @@ mod tests {
             topology_refresh_sec = 600
         "#;
 
-        let config = Config::from_str(toml).unwrap();
+        let config = Config::parse_toml(toml).unwrap();
         assert_eq!(config.node_id, "coordinator-1");
         assert_eq!(config.coordinator.admin_addr, "0.0.0.0:8081");
         assert_eq!(config.coordinator.raft_peers.len(), 2);
         assert_eq!(config.tac.topology_refresh_sec, 600);
+    }
+
+    #[test]
+    fn test_resolve_env_vars() {
+        // Test basic env var resolution
+        std::env::set_var("TEST_API_KEY", "secret123");
+        let result = resolve_env_vars("api_key=${TEST_API_KEY}");
+        assert_eq!(result, "api_key=secret123");
+
+        // Test multiple env vars
+        std::env::set_var("TEST_USER", "admin");
+        let result = resolve_env_vars("${TEST_USER}:${TEST_API_KEY}");
+        assert_eq!(result, "admin:secret123");
+
+        // Test missing env var (unchanged)
+        let result = resolve_env_vars("key=${MISSING_VAR}");
+        assert_eq!(result, "key=${MISSING_VAR}");
+
+        // Clean up
+        std::env::remove_var("TEST_API_KEY");
+        std::env::remove_var("TEST_USER");
+    }
+
+    #[test]
+    fn test_config_with_env_vars() {
+        std::env::set_var("TEST_COORD_API_KEY", "my-secret-key");
+
+        let toml = r#"
+            node_id = "test"
+
+            [coordinator]
+            api_key = "${TEST_COORD_API_KEY}"
+        "#;
+
+        let config = Config::parse_toml(toml).unwrap();
+        assert_eq!(config.coordinator.api_key, Some("my-secret-key".to_string()));
+
+        std::env::remove_var("TEST_COORD_API_KEY");
     }
 }

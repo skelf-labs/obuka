@@ -2,16 +2,255 @@
 
 This module provides utilities for applying TAC configurations
 to PyTorch distributed process groups.
+
+The key optimization is hierarchical collectives that exploit topology:
+1. Intra-node communication uses NVLink/NVSwitch (fast)
+2. Inter-node communication uses network (slower)
+
+By doing a local reduce first, then a global reduce among node leaders,
+we minimize slower cross-node traffic.
 """
 
 from __future__ import annotations
 
+import logging
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import torch.distributed as dist
 
     from gpu_aware.session import TacConfig
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class HierarchicalGroups:
+    """Hierarchical process groups for two-level collectives.
+
+    Attributes:
+        intra_node: Process group for within-node communication (NVLink/NVSwitch).
+        inter_node: Process group for cross-node communication (network).
+                   Only node leaders (local_rank=0) are members.
+        local_rank: Rank within the node.
+        node_rank: Index of the node this rank belongs to.
+        is_node_leader: Whether this rank is the leader for its node.
+    """
+
+    intra_node: Any
+    inter_node: Any | None
+    local_rank: int
+    node_rank: int
+    is_node_leader: bool
+
+
+def create_hierarchical_groups(
+    config: TacConfig,
+    backend: str = "nccl",
+) -> HierarchicalGroups:
+    """Create two-level process groups for hierarchical collectives.
+
+    This creates:
+    1. An intra-node group for all ranks on the same node
+    2. An inter-node group for node leaders (local_rank 0)
+
+    This enables efficient hierarchical all-reduce:
+    - First, reduce within each node (using fast NVLink/NVSwitch)
+    - Then, reduce across node leaders (using network)
+    - Finally, broadcast from leader to other local ranks
+
+    Args:
+        config: TAC configuration from the agent.
+        backend: Distributed backend to use ("nccl" or "gloo").
+
+    Returns:
+        HierarchicalGroups with intra and inter node process groups.
+
+    Example:
+        ```python
+        groups = create_hierarchical_groups(tac_config)
+
+        # Hierarchical all-reduce
+        # Step 1: Local reduce
+        dist.reduce(tensor, dst=0, group=groups.intra_node)
+
+        # Step 2: Global reduce among leaders
+        if groups.is_node_leader and groups.inter_node is not None:
+            dist.all_reduce(tensor, group=groups.inter_node)
+
+        # Step 3: Broadcast to local ranks
+        dist.broadcast(tensor, src=0, group=groups.intra_node)
+        ```
+    """
+    try:
+        import torch.distributed as dist
+    except ImportError:
+        raise ImportError("PyTorch is required for TAC integration")
+
+    if not dist.is_initialized():
+        raise RuntimeError("torch.distributed must be initialized first")
+
+    rank = dist.get_rank()
+    world_size = dist.get_world_size()
+
+    # Determine local size from config or environment
+    local_size = _get_local_size(config, world_size)
+    num_nodes = world_size // local_size
+
+    # Compute this rank's position
+    node_rank = rank // local_size
+    local_rank = rank % local_size
+    is_leader = local_rank == 0
+
+    logger.debug(
+        f"Rank {rank}: node={node_rank}, local_rank={local_rank}, "
+        f"is_leader={is_leader}, local_size={local_size}, num_nodes={num_nodes}"
+    )
+
+    # Create intra-node group
+    intra_node_ranks = list(range(node_rank * local_size, (node_rank + 1) * local_size))
+    intra_node = dist.new_group(ranks=intra_node_ranks, backend=backend)
+
+    logger.info(f"Rank {rank}: Created intra-node group with ranks {intra_node_ranks}")
+
+    # Create inter-node group (only for leaders, but all ranks must call new_group)
+    inter_node = None
+    if num_nodes > 1:
+        leader_ranks = [n * local_size for n in range(num_nodes)]
+        # All ranks must participate in new_group call
+        inter_node_group = dist.new_group(ranks=leader_ranks, backend=backend)
+
+        # Only leaders actually use this group
+        if is_leader:
+            inter_node = inter_node_group
+            logger.info(f"Rank {rank}: Created inter-node group with ranks {leader_ranks}")
+        else:
+            # Non-leaders don't use this group but still participated in creation
+            inter_node = None
+
+    return HierarchicalGroups(
+        intra_node=intra_node,
+        inter_node=inter_node,
+        local_rank=local_rank,
+        node_rank=node_rank,
+        is_node_leader=is_leader,
+    )
+
+
+def _get_local_size(config: TacConfig, world_size: int) -> int:
+    """Determine local size (ranks per node) from config or heuristics.
+
+    Args:
+        config: TAC configuration.
+        world_size: Total number of ranks.
+
+    Returns:
+        Number of ranks per node.
+    """
+    # Try to get from config rings (intra-node rings have a consistent size)
+    if config.rings:
+        for ring in config.rings:
+            if hasattr(ring, "intra_node") and ring.intra_node:
+                return len(ring.ranks)
+
+        # If no intra_node flag, use first ring size as hint
+        return len(config.rings[0].ranks) if config.rings else 1
+
+    # Try environment variable
+    import os
+
+    local_size_env = os.environ.get("LOCAL_WORLD_SIZE")
+    if local_size_env:
+        return int(local_size_env)
+
+    # Try CUDA device count as fallback
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return torch.cuda.device_count()
+    except ImportError:
+        pass
+
+    # Default to 8 (common GPU count per node)
+    return min(8, world_size)
+
+
+def hierarchical_all_reduce(
+    tensor: Any,
+    groups: HierarchicalGroups,
+    op: Any = None,
+) -> None:
+    """Perform hierarchical all-reduce using two-level process groups.
+
+    This is more efficient than a flat all-reduce when:
+    - Intra-node bandwidth >> inter-node bandwidth
+    - Number of nodes is significant
+
+    Args:
+        tensor: Tensor to all-reduce (modified in-place).
+        groups: Hierarchical process groups from create_hierarchical_groups.
+        op: Reduction operation (default: SUM).
+
+    Example:
+        ```python
+        groups = create_hierarchical_groups(tac_config)
+
+        # During training
+        for grad in gradients:
+            hierarchical_all_reduce(grad, groups)
+        ```
+    """
+    try:
+        import torch.distributed as dist
+    except ImportError:
+        raise ImportError("PyTorch is required")
+
+    if op is None:
+        op = dist.ReduceOp.SUM
+
+    # Step 1: Reduce within node to leader
+    # All ranks sum their gradients to local_rank 0
+    dist.reduce(tensor, dst=0, op=op, group=groups.intra_node)
+
+    # Step 2: All-reduce among node leaders
+    if groups.is_node_leader and groups.inter_node is not None:
+        dist.all_reduce(tensor, op=op, group=groups.inter_node)
+
+    # Step 3: Broadcast result from leader to all local ranks
+    dist.broadcast(tensor, src=0, group=groups.intra_node)
+
+
+def hierarchical_reduce_scatter(
+    output: Any,
+    input_list: list[Any],
+    groups: HierarchicalGroups,
+    op: Any = None,
+) -> None:
+    """Perform hierarchical reduce-scatter.
+
+    This is useful for FSDP where each rank gets a shard of the reduced result.
+
+    Args:
+        output: Output tensor (receives this rank's shard).
+        input_list: List of input tensors to reduce and scatter.
+        groups: Hierarchical process groups.
+        op: Reduction operation.
+    """
+    try:
+        import torch
+        import torch.distributed as dist
+    except ImportError:
+        raise ImportError("PyTorch is required")
+
+    if op is None:
+        op = dist.ReduceOp.SUM
+
+    # For simplicity, fall back to standard reduce_scatter
+    # A full implementation would do hierarchical optimization
+    dist.reduce_scatter(output, input_list, op=op)
 
 
 def apply_process_group(

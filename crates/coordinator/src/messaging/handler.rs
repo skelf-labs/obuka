@@ -30,6 +30,9 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     result == 0
 }
 
+/// Config key for stored signing key.
+const CONFIG_SIGNING_KEY: &str = "signing_key";
+
 /// Handler for processing agent messages.
 pub struct MessageHandler {
     #[allow(dead_code)]
@@ -45,14 +48,49 @@ pub struct MessageHandler {
 
 impl MessageHandler {
     /// Create a new message handler.
-    pub fn new(
+    /// Loads existing signing key from store or generates a new one.
+    pub async fn new(
         store: Arc<StateStore>,
         coordinator: Arc<RwLock<CoordinatorState>>,
         node_id: String,
         api_key: Option<String>,
     ) -> Self {
-        let signing_key = KeyPair::generate();
-        info!(node_id = %node_id, auth_enabled = api_key.is_some(), "Generated signing key for plan authentication");
+        // Try to load signing key from store
+        let signing_key = if let Some(key_bytes) = store.get_config(CONFIG_SIGNING_KEY).await {
+            // Convert Vec<u8> to [u8; 32]
+            if key_bytes.len() == 32 {
+                let mut key_array = [0u8; 32];
+                key_array.copy_from_slice(&key_bytes);
+                match KeyPair::from_bytes(&key_array) {
+                    Ok(keypair) => {
+                        info!(node_id = %node_id, "Loaded existing signing key from store");
+                        keypair
+                    }
+                    Err(e) => {
+                        warn!(error = %e, "Failed to load signing key, generating new one");
+                        let keypair = KeyPair::generate();
+                        // Store the new key
+                        store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+                        info!(node_id = %node_id, "Generated and stored new signing key");
+                        keypair
+                    }
+                }
+            } else {
+                warn!(len = key_bytes.len(), "Invalid signing key length in store, generating new one");
+                let keypair = KeyPair::generate();
+                store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+                info!(node_id = %node_id, "Generated and stored new signing key");
+                keypair
+            }
+        } else {
+            // No existing key, generate and store
+            let keypair = KeyPair::generate();
+            store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+            info!(node_id = %node_id, "Generated and stored new signing key");
+            keypair
+        };
+
+        info!(node_id = %node_id, auth_enabled = api_key.is_some(), "Signing key ready for plan authentication");
         Self { store, coordinator, signing_key, node_id, api_key }
     }
 

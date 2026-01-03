@@ -9,16 +9,107 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use axum_server::tls_rustls::RustlsConfig;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use std::time::{Duration, Instant};
+use tokio::sync::{Mutex, RwLock};
 use tracing::{error, info, warn};
 
 use gpu_aware_common::Config;
+use openraft::Raft;
 
 use crate::messaging::MessagingServer;
-use crate::raft::StateStore;
-use crate::state::CoordinatorState;
+use crate::raft::{
+    create_raft, raft_routes, RaftRpcState, StateStore, TypeConfig,
+};
+use crate::state::{CoordinatorState, PlanSummary};
+
+/// Rate limiter for authentication attempts.
+pub struct AuthRateLimiter {
+    /// Map of IP address to list of attempt timestamps.
+    attempts: Mutex<HashMap<String, Vec<Instant>>>,
+    /// Maximum attempts allowed within the window.
+    max_attempts: usize,
+    /// Time window for rate limiting.
+    window: Duration,
+    /// Lockout duration after exceeding max attempts.
+    lockout: Duration,
+}
+
+impl AuthRateLimiter {
+    /// Create a new rate limiter.
+    pub fn new(max_attempts: usize, window_secs: u64, lockout_secs: u64) -> Self {
+        Self {
+            attempts: Mutex::new(HashMap::new()),
+            max_attempts,
+            window: Duration::from_secs(window_secs),
+            lockout: Duration::from_secs(lockout_secs),
+        }
+    }
+
+    /// Check if an IP is rate limited.
+    pub async fn is_rate_limited(&self, ip: &str) -> bool {
+        let mut attempts = self.attempts.lock().await;
+        let now = Instant::now();
+
+        let entry = attempts.entry(ip.to_string()).or_insert_with(Vec::new);
+
+        // Remove old attempts outside the lockout window
+        entry.retain(|t| now.duration_since(*t) < self.lockout);
+
+        // Check if locked out (exceeded max attempts)
+        if entry.len() >= self.max_attempts {
+            // Check if any attempt is within the lockout window
+            if let Some(first) = entry.first() {
+                if now.duration_since(*first) < self.lockout {
+                    return true;
+                }
+            }
+            // Lockout expired, clear attempts
+            entry.clear();
+        }
+
+        false
+    }
+
+    /// Record a failed authentication attempt.
+    pub async fn record_failure(&self, ip: &str) {
+        let mut attempts = self.attempts.lock().await;
+        let now = Instant::now();
+
+        let entry = attempts.entry(ip.to_string()).or_insert_with(Vec::new);
+
+        // Remove attempts outside the time window
+        entry.retain(|t| now.duration_since(*t) < self.window);
+
+        // Record this attempt
+        entry.push(now);
+
+        if entry.len() >= self.max_attempts {
+            warn!(
+                ip = %ip,
+                attempts = entry.len(),
+                lockout_secs = self.lockout.as_secs(),
+                "IP rate limited due to too many failed auth attempts"
+            );
+        }
+    }
+
+    /// Clear attempts for an IP (on successful auth).
+    pub async fn clear(&self, ip: &str) {
+        let mut attempts = self.attempts.lock().await;
+        attempts.remove(ip);
+    }
+}
+
+impl Default for AuthRateLimiter {
+    fn default() -> Self {
+        // 5 attempts per 60 seconds, 5 minute lockout
+        Self::new(5, 60, 300)
+    }
+}
 
 /// Shared application state.
 pub struct AppState {
@@ -26,6 +117,10 @@ pub struct AppState {
     pub coordinator: Arc<RwLock<CoordinatorState>>,
     #[allow(dead_code)]
     pub store: Arc<StateStore>,
+    /// The Raft consensus instance.
+    pub raft: Raft<TypeConfig>,
+    /// Rate limiter for authentication.
+    pub rate_limiter: AuthRateLimiter,
 }
 
 /// Run the coordinator server.
@@ -55,7 +150,25 @@ pub async fn run(
         if hash == 0 { 1 } else { hash }
     };
     info!(node_id = %config.node_id, raft_id = node_id_u64, "Generated Raft node ID from string");
-    let store = StateStore::new(node_id_u64, db);
+    let store = StateStore::new(node_id_u64, db.clone());
+
+    // Create Raft consensus instance
+    // Bootstrap if no peers (single-node cluster)
+    let bootstrap = _peers.is_empty();
+    // Use HTTP address for Raft peer communication
+    let self_http_addr = format!("http://{}", admin_addr);
+    let raft = match create_raft(node_id_u64, db, bootstrap, self_http_addr).await {
+        Ok(r) => r,
+        Err(e) => {
+            error!(error = %e, "Failed to create Raft instance");
+            return Err(e);
+        }
+    };
+    info!(
+        node_id = node_id_u64,
+        bootstrap = bootstrap,
+        "Raft consensus initialized"
+    );
 
     // Create coordinator state with persistent store
     let coordinator = Arc::new(RwLock::new(CoordinatorState::with_store(
@@ -75,7 +188,12 @@ pub async fn run(
         config: config.clone(),
         coordinator: coordinator.clone(),
         store: store.clone(),
+        raft: raft.clone(),
+        rate_limiter: AuthRateLimiter::default(),
     });
+
+    // Create Raft RPC state for the handlers
+    let raft_state = Arc::new(RaftRpcState { raft });
 
     // Start NNG messaging server
     // Calculate pubsub port by incrementing the nng port
@@ -95,7 +213,7 @@ pub async fn run(
     };
     info!(reqrep = %nng_addr, pubsub = %pubsub_addr, "Starting NNG messaging server");
 
-    let messaging = match MessagingServer::new(&nng_addr, &pubsub_addr, store, coordinator, config.node_id.clone(), config.coordinator.api_key.clone()) {
+    let messaging = match MessagingServer::new(&nng_addr, &pubsub_addr, store, coordinator, config.node_id.clone(), config.coordinator.api_key.clone()).await {
         Ok(server) => server,
         Err(e) => {
             error!(error = %e, "Failed to create messaging server");
@@ -109,35 +227,70 @@ pub async fn run(
     }
 
     // Build HTTP router
-    // Protected routes (require API key if configured)
-    let protected_routes = Router::new()
+    // Write routes (require leader for HA mode)
+    let write_routes = Router::new()
         .route("/api/v1/topology", post(submit_topology))
+        .route("/api/v1/replan", post(trigger_replan))
+        .layer(middleware::from_fn_with_state(state.clone(), leader_only_middleware))
+        .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
+
+    // Read routes (any node can serve reads)
+    let read_routes = Router::new()
         .route("/api/v1/agents", get(list_agents))
         .route("/api/v1/plans", get(get_plans))
         .route("/api/v1/plans/tac", get(get_tac_plan))
         .route("/api/v1/plans/ago", get(get_ago_plan))
         .route("/api/v1/plans/fp8", get(get_fp8_plan))
-        .route("/api/v1/replan", post(trigger_replan))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
+
+    // Combine protected routes
+    let protected_routes = write_routes.merge(read_routes);
 
     // Public routes (no authentication)
     let public_routes = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/status", get(status))
+        .route("/version", get(version))
         .route("/metrics", get(metrics))
         .route("/dashboard", get(dashboard_redirect))
         .route("/dashboard/", get(dashboard_index))
         .route("/dashboard/*path", get(dashboard_assets));
 
+    // Raft RPC routes (internal cluster communication)
+    let raft_rpc_routes = raft_routes(raft_state);
+
     let app = public_routes
         .merge(protected_routes)
-        .with_state(state);
+        .with_state(state)
+        .merge(raft_rpc_routes);
 
-    info!(addr = %admin_addr, "Starting HTTP server");
+    // Start HTTP server (with or without TLS)
+    if config.coordinator.tls.enabled {
+        let cert_path = config.coordinator.tls.cert_path.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("TLS enabled but cert_path not set"))?;
+        let key_path = config.coordinator.tls.key_path.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("TLS enabled but key_path not set"))?;
 
-    let listener = tokio::net::TcpListener::bind(&admin_addr).await?;
-    axum::serve(listener, app).await?;
+        info!(addr = %admin_addr, cert = %cert_path, "Starting HTTPS server with TLS");
+
+        let rustls_config = RustlsConfig::from_pem_file(cert_path, key_path)
+            .await
+            .map_err(|e| anyhow::anyhow!("Failed to load TLS certificates: {}", e))?;
+
+        let addr: std::net::SocketAddr = admin_addr.parse()
+            .map_err(|e| anyhow::anyhow!("Invalid address: {}", e))?;
+
+        axum_server::bind_rustls(addr, rustls_config)
+            .serve(app.into_make_service())
+            .await
+            .map_err(|e| anyhow::anyhow!("HTTPS server error: {}", e))?;
+    } else {
+        info!(addr = %admin_addr, "Starting HTTP server (TLS disabled)");
+
+        let listener = tokio::net::TcpListener::bind(&admin_addr).await?;
+        axum::serve(listener, app).await?;
+    }
 
     // Shutdown messaging server on exit
     messaging.shutdown();
@@ -145,10 +298,82 @@ pub async fn run(
     Ok(())
 }
 
-/// Join an existing cluster.
-pub async fn join_cluster(_config: Config, peer: &str) -> Result<()> {
-    info!(peer = %peer, "Joining cluster (not yet implemented)");
-    warn!("Cluster join is not yet implemented");
+/// Join an existing cluster by sending a join request to the leader.
+/// This only sends the join request - the caller should still call run() to start the server.
+///
+/// # Arguments
+/// * `config` - Configuration (used for node_id)
+/// * `peer` - HTTP address of an existing cluster member
+/// * `our_addr` - Our HTTP admin address for Raft peer communication
+pub async fn join_cluster(config: Config, peer: &str, our_addr: &str) -> Result<()> {
+    info!(peer = %peer, our_addr = %our_addr, "Sending join request to existing cluster");
+
+    // Generate Raft node ID from config node_id
+    let node_id_u64: u64 = {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        let mut hasher = DefaultHasher::new();
+        config.node_id.hash(&mut hasher);
+        let hash = hasher.finish();
+        if hash == 0 { 1 } else { hash }
+    };
+
+    // Use the provided address
+    let our_http_addr = format!("http://{}", our_addr);
+
+    // Send join request to the peer
+    let join_url = format!("{}/raft/join", peer);
+    let join_request = serde_json::json!({
+        "node_id": node_id_u64,
+        "addr": our_http_addr
+    });
+
+    info!(
+        peer = %peer,
+        node_id = node_id_u64,
+        our_addr = %our_http_addr,
+        "Sending join request"
+    );
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()?;
+
+    let resp = client
+        .post(&join_url)
+        .json(&join_request)
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to send join request: {}", e))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        return Err(anyhow::anyhow!(
+            "Join request failed with status {}: {}",
+            status,
+            body
+        ));
+    }
+
+    let join_response: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to parse join response: {}", e))?;
+
+    if join_response["success"].as_bool() != Some(true) {
+        let error = join_response["error"]
+            .as_str()
+            .unwrap_or("Unknown error");
+        return Err(anyhow::anyhow!("Join failed: {}", error));
+    }
+
+    info!(
+        node_id = node_id_u64,
+        members = ?join_response["members"],
+        "Successfully registered with cluster - starting local node"
+    );
+
     Ok(())
 }
 
@@ -175,6 +400,36 @@ async fn auth_middleware(
         _ => return next.run(request).await,
     };
 
+    // Extract client IP from headers or connection info
+    let client_ip = request
+        .headers()
+        .get("X-Forwarded-For")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(|s| s.trim().to_string())
+        .or_else(|| {
+            request
+                .headers()
+                .get("X-Real-IP")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string());
+
+    // Check if rate limited
+    if state.rate_limiter.is_rate_limited(&client_ip).await {
+        warn!(ip = %client_ip, "Rate limited - too many auth failures");
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({
+                "error": "Too Many Requests",
+                "message": "Too many authentication failures. Please try again later.",
+                "retry_after_secs": 300
+            })),
+        )
+            .into_response();
+    }
+
     // Check the X-API-Key header
     let provided_key = request
         .headers()
@@ -182,9 +437,15 @@ async fn auth_middleware(
         .and_then(|v| v.to_str().ok());
 
     match provided_key {
-        Some(key) if key == api_key => next.run(request).await,
+        Some(key) if key == api_key => {
+            // Clear rate limit on successful auth
+            state.rate_limiter.clear(&client_ip).await;
+            next.run(request).await
+        }
         _ => {
-            warn!("Unauthorized API request");
+            // Record failed attempt
+            state.rate_limiter.record_failure(&client_ip).await;
+            warn!(ip = %client_ip, "Unauthorized API request");
             (
                 StatusCode::UNAUTHORIZED,
                 Json(serde_json::json!({
@@ -195,6 +456,67 @@ async fn auth_middleware(
                 .into_response()
         }
     }
+}
+
+/// Leader-only write middleware.
+/// Rejects write requests if this node is not the Raft leader.
+async fn leader_only_middleware(
+    State(state): State<Arc<AppState>>,
+    request: Request<axum::body::Body>,
+    next: Next,
+) -> Response {
+    // Check if leader-only writes are enabled
+    if !state.config.coordinator.leader_only_writes {
+        return next.run(request).await;
+    }
+
+    // Check if this node is the leader
+    let metrics = state.raft.metrics().borrow().clone();
+    let is_leader = metrics.current_leader == Some(metrics.id);
+
+    if is_leader {
+        return next.run(request).await;
+    }
+
+    // Not the leader - return redirect or error
+    if let Some(leader_id) = metrics.current_leader {
+        // Try to find leader address
+        let leader_addr = metrics
+            .membership_config
+            .membership()
+            .nodes()
+            .find(|(id, _)| **id == leader_id)
+            .map(|(_, node)| node.addr.clone());
+
+        if let Some(addr) = leader_addr {
+            warn!(
+                leader_id = leader_id,
+                leader_addr = %addr,
+                "Redirecting write to leader"
+            );
+            return (
+                StatusCode::TEMPORARY_REDIRECT,
+                [(header::LOCATION, addr.clone())],
+                Json(serde_json::json!({
+                    "error": "Not Leader",
+                    "message": "This node is not the leader. Redirect to leader.",
+                    "leader_addr": addr
+                })),
+            )
+                .into_response();
+        }
+    }
+
+    // No leader elected yet
+    warn!("Write rejected - no leader elected");
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(serde_json::json!({
+            "error": "No Leader",
+            "message": "No leader is currently elected. Please try again later."
+        })),
+    )
+        .into_response()
 }
 
 // === HTTP Handlers ===
@@ -217,15 +539,42 @@ async fn readyz(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 /// Get cluster status.
 async fn status(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let coordinator = state.coordinator.read().await;
+
+    // Get Raft metrics for accurate cluster state
+    let metrics = state.raft.metrics().borrow().clone();
+    let is_leader = metrics.current_leader == Some(metrics.id);
+    let leader_id = metrics.current_leader.map(|id| format!("node-{}", id));
+    let voter_count = metrics.membership_config.membership().voter_ids().count();
+
+    // Determine state based on Raft
+    let raft_state = if voter_count <= 1 {
+        "standalone".to_string()
+    } else if is_leader {
+        "leader".to_string()
+    } else if metrics.current_leader.is_some() {
+        "follower".to_string()
+    } else {
+        "candidate".to_string()
+    };
+
     let status = ClusterStatus {
         node_id: state.config.node_id.clone(),
-        state: coordinator.state_name().to_string(),
-        is_leader: coordinator.is_leader(),
-        leader_id: coordinator.leader_id().map(|s| s.to_string()),
+        state: raft_state,
+        is_leader,
+        leader_id,
         connected_agents: coordinator.agent_count(),
         plan_versions: coordinator.plan_versions(),
     };
     Json(status)
+}
+
+/// Get version information.
+async fn version() -> impl IntoResponse {
+    Json(VersionInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        name: "gpu-aware-coordinator".to_string(),
+        git_commit: option_env!("GIT_COMMIT").map(|s| s.to_string()),
+    })
 }
 
 /// Prometheus metrics endpoint.
@@ -233,8 +582,11 @@ async fn metrics(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let coordinator = state.coordinator.read().await;
     let versions = coordinator.plan_versions();
     let agent_count = coordinator.agent_count();
-    let is_leader = if coordinator.is_leader() { 1 } else { 0 };
     let is_ready = if coordinator.is_ready() { 1 } else { 0 };
+
+    // Get accurate leader status from Raft
+    let raft_metrics = state.raft.metrics().borrow().clone();
+    let is_leader = if raft_metrics.current_leader == Some(raft_metrics.id) { 1 } else { 0 };
 
     let metrics = format!(
         r#"# HELP gpu_aware_coordinator_up Coordinator is up
@@ -373,13 +725,15 @@ async fn list_agents(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 }
 
 /// Submit topology snapshot.
+/// Accepts a TopologySnapshot directly (node_id is inside the topology).
 async fn submit_topology(
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<TopologySubmission>,
+    Json(topology): Json<gpu_aware_common::types::TopologySnapshot>,
 ) -> impl IntoResponse {
     let mut coordinator = state.coordinator.write().await;
+    let node_id = topology.node_id.clone();
 
-    match coordinator.submit_topology(payload.node_id, payload.topology) {
+    match coordinator.submit_topology(node_id, topology) {
         Ok(version) => {
             let response = TopologyResponse {
                 accepted: true,
@@ -404,7 +758,7 @@ async fn submit_topology(
 async fn get_plans(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let coordinator = state.coordinator.read().await;
     let plans = coordinator.get_plan_summaries();
-    Json(plans)
+    Json(PlansResponse { plans })
 }
 
 /// Get TAC plan.
@@ -465,12 +819,6 @@ pub struct PlanVersions {
     pub fp8: u64,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct TopologySubmission {
-    pub node_id: String,
-    pub topology: gpu_aware_common::types::TopologySnapshot,
-}
-
 #[derive(Debug, Serialize)]
 pub struct TopologyResponse {
     pub accepted: bool,
@@ -481,4 +829,16 @@ pub struct TopologyResponse {
 #[derive(Debug, Serialize)]
 pub struct ReplanResponse {
     pub triggered: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct VersionInfo {
+    pub version: String,
+    pub name: String,
+    pub git_commit: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PlansResponse {
+    pub plans: Vec<PlanSummary>,
 }

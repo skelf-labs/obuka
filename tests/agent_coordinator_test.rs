@@ -5,12 +5,14 @@
 //! - Submit topology
 //! - Receive plans after topology submission
 
+use serial_test::serial;
 use std::time::Duration;
 
 mod common;
 
 /// Test that an agent can register with the coordinator.
 #[tokio::test]
+#[serial]
 async fn test_agent_registers_with_coordinator() {
     let coordinator = common::start_coordinator().await;
     let agent = common::start_agent(&coordinator.nng_addr, "agent-1").await;
@@ -31,16 +33,29 @@ async fn test_agent_registers_with_coordinator() {
 
 /// Test that multiple agents can register with the coordinator.
 #[tokio::test]
+#[serial]
 async fn test_multiple_agents_register() {
     let coordinator = common::start_coordinator().await;
 
-    // Start multiple agents
-    let agent1 = common::start_agent(&coordinator.nng_addr, "agent-1").await;
-    let agent2 = common::start_agent(&coordinator.nng_addr, "agent-2").await;
-    let agent3 = common::start_agent(&coordinator.nng_addr, "agent-3").await;
+    // Start multiple agents with staggered delays to avoid connection race
+    let agent1 = common::start_agent_with_delay(
+        &coordinator.nng_addr,
+        "agent-1",
+        Duration::from_millis(0),
+    ).await;
+    let agent2 = common::start_agent_with_delay(
+        &coordinator.nng_addr,
+        "agent-2",
+        Duration::from_millis(200),
+    ).await;
+    let agent3 = common::start_agent_with_delay(
+        &coordinator.nng_addr,
+        "agent-3",
+        Duration::from_millis(400),
+    ).await;
 
-    // Wait for all agents to register
-    let timeout = Duration::from_secs(5);
+    // Wait for all agents to register with longer timeout
+    let timeout = Duration::from_secs(10);
     let registered1 = common::wait_for_agent(&coordinator.http_addr, "agent-1", timeout).await;
     let registered2 = common::wait_for_agent(&coordinator.http_addr, "agent-2", timeout).await;
     let registered3 = common::wait_for_agent(&coordinator.http_addr, "agent-3", timeout).await;
@@ -71,6 +86,7 @@ async fn test_multiple_agents_register() {
 
 /// Test that topology submission triggers plan generation.
 #[tokio::test]
+#[serial]
 async fn test_topology_triggers_plan_generation() {
     let coordinator = common::start_coordinator().await;
     let agent = common::start_agent(&coordinator.nng_addr, "gpu-node-1").await;
@@ -116,6 +132,7 @@ async fn test_topology_triggers_plan_generation() {
 
 /// Test that plan versions update after topology submission and replan.
 #[tokio::test]
+#[serial]
 async fn test_plan_versions_update_after_topology() {
     let coordinator = common::start_coordinator().await;
     let agent = common::start_agent(&coordinator.nng_addr, "gpu-node-1").await;
@@ -166,6 +183,7 @@ async fn test_plan_versions_update_after_topology() {
 
 /// Test coordinator status shows connected agents.
 #[tokio::test]
+#[serial]
 async fn test_coordinator_status_shows_agents() {
     let coordinator = common::start_coordinator().await;
     let agent = common::start_agent(&coordinator.nng_addr, "status-test-agent").await;
@@ -201,6 +219,7 @@ async fn test_coordinator_status_shows_agents() {
 
 /// Test agent IPC socket is created.
 #[tokio::test]
+#[serial]
 async fn test_agent_creates_ipc_socket() {
     let coordinator = common::start_coordinator().await;
     let agent = common::start_agent(&coordinator.nng_addr, "ipc-test-agent").await;

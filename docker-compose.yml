@@ -1,0 +1,169 @@
+# Docker Compose for GPU-aware training stack
+# Provides a 3-node Raft cluster for testing HA
+
+version: '3.8'
+
+services:
+  # Coordinator node 1 (bootstrap node)
+  coordinator-1:
+    build:
+      context: .
+      target: coordinator
+    container_name: gpu-coordinator-1
+    hostname: coordinator-1
+    environment:
+      - RUST_LOG=info,gpu_aware_coordinator=debug
+      - GPU_AWARE_NODE_ID=coordinator-1
+      - GPU_AWARE_ADMIN_ADDR=0.0.0.0:8080
+      - GPU_AWARE_NNG_ADDR=tcp://0.0.0.0:9090
+      - GPU_AWARE_RAFT_ADDR=0.0.0.0:9091
+      - GPU_AWARE_DATA_DIR=/data
+      - GPU_AWARE_BOOTSTRAP=true
+    ports:
+      - "8080:8080"   # HTTP API
+      - "9090:9090"   # NNG messaging
+    volumes:
+      - coordinator-1-data:/data
+      - ./config:/etc/gpu-aware:ro
+    networks:
+      - gpu-aware-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # Coordinator node 2
+  coordinator-2:
+    build:
+      context: .
+      target: coordinator
+    container_name: gpu-coordinator-2
+    hostname: coordinator-2
+    environment:
+      - RUST_LOG=info,gpu_aware_coordinator=debug
+      - GPU_AWARE_NODE_ID=coordinator-2
+      - GPU_AWARE_ADMIN_ADDR=0.0.0.0:8080
+      - GPU_AWARE_NNG_ADDR=tcp://0.0.0.0:9090
+      - GPU_AWARE_RAFT_ADDR=0.0.0.0:9091
+      - GPU_AWARE_DATA_DIR=/data
+      - GPU_AWARE_JOIN_PEER=http://coordinator-1:8080
+    volumes:
+      - coordinator-2-data:/data
+      - ./config:/etc/gpu-aware:ro
+    networks:
+      - gpu-aware-net
+    depends_on:
+      coordinator-1:
+        condition: service_healthy
+
+  # Coordinator node 3
+  coordinator-3:
+    build:
+      context: .
+      target: coordinator
+    container_name: gpu-coordinator-3
+    hostname: coordinator-3
+    environment:
+      - RUST_LOG=info,gpu_aware_coordinator=debug
+      - GPU_AWARE_NODE_ID=coordinator-3
+      - GPU_AWARE_ADMIN_ADDR=0.0.0.0:8080
+      - GPU_AWARE_NNG_ADDR=tcp://0.0.0.0:9090
+      - GPU_AWARE_RAFT_ADDR=0.0.0.0:9091
+      - GPU_AWARE_DATA_DIR=/data
+      - GPU_AWARE_JOIN_PEER=http://coordinator-1:8080
+    volumes:
+      - coordinator-3-data:/data
+      - ./config:/etc/gpu-aware:ro
+    networks:
+      - gpu-aware-net
+    depends_on:
+      coordinator-1:
+        condition: service_healthy
+
+  # Agent node 1
+  agent-1:
+    build:
+      context: .
+      target: agent
+    container_name: gpu-agent-1
+    hostname: agent-1
+    environment:
+      - RUST_LOG=info,gpu_aware_agent=debug
+      - GPU_AWARE_NODE_ID=agent-1
+      - GPU_AWARE_COORDINATOR_ADDR=tcp://coordinator-1:9090
+      - GPU_AWARE_IPC_PATH=/var/run/gpu-aware/agent.ipc
+    volumes:
+      - agent-1-ipc:/var/run/gpu-aware
+      - ./config:/etc/gpu-aware:ro
+    networks:
+      - gpu-aware-net
+    depends_on:
+      coordinator-1:
+        condition: service_healthy
+
+  # Agent node 2
+  agent-2:
+    build:
+      context: .
+      target: agent
+    container_name: gpu-agent-2
+    hostname: agent-2
+    environment:
+      - RUST_LOG=info,gpu_aware_agent=debug
+      - GPU_AWARE_NODE_ID=agent-2
+      - GPU_AWARE_COORDINATOR_ADDR=tcp://coordinator-1:9090
+      - GPU_AWARE_IPC_PATH=/var/run/gpu-aware/agent.ipc
+    volumes:
+      - agent-2-ipc:/var/run/gpu-aware
+      - ./config:/etc/gpu-aware:ro
+    networks:
+      - gpu-aware-net
+    depends_on:
+      coordinator-1:
+        condition: service_healthy
+
+  # Prometheus for metrics (optional)
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: gpu-prometheus
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - gpu-aware-net
+    profiles:
+      - monitoring
+
+  # Grafana for dashboards (optional)
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: gpu-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - gpu-aware-net
+    profiles:
+      - monitoring
+
+networks:
+  gpu-aware-net:
+    driver: bridge
+
+volumes:
+  coordinator-1-data:
+  coordinator-2-data:
+  coordinator-3-data:
+  agent-1-ipc:
+  agent-2-ipc:
+  prometheus-data:
+  grafana-data:

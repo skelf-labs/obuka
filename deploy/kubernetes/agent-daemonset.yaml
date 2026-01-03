@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agent
+  namespace: gpu-aware
+  labels:
+    app.kubernetes.io/name: gpu-aware-agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gpu-aware-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gpu-aware-agent
+    spec:
+      # Only schedule on GPU nodes
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      hostNetwork: false
+      containers:
+        - name: agent
+          image: gpu-aware-agent:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: GPU_AWARE_NODE_ID
+              value: "$(NODE_NAME)"
+            - name: GPU_AWARE_COORDINATOR_ADDR
+              value: "tcp://coordinator.gpu-aware.svc.cluster.local:9090"
+            - name: GPU_AWARE_IPC_PATH
+              value: "/var/run/gpu-aware/agent.ipc"
+            - name: RUST_LOG
+              value: "info,gpu_aware_agent=debug"
+          command:
+            - gpu-aware-agent
+            - run
+            - --coordinator
+            - tcp://coordinator.gpu-aware.svc.cluster.local:9090
+            - --ipc-path
+            - /var/run/gpu-aware/agent.ipc
+          volumeMounts:
+            - name: ipc
+              mountPath: /var/run/gpu-aware
+            - name: config
+              mountPath: /etc/gpu-aware
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            privileged: false
+            readOnlyRootFilesystem: true
+      volumes:
+        - name: ipc
+          hostPath:
+            path: /var/run/gpu-aware
+            type: DirectoryOrCreate
+        - name: config
+          configMap:
+            name: agent-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-config
+  namespace: gpu-aware
+data:
+  config.toml: |
+    [agent]
+    coordinator_addr = "tcp://coordinator.gpu-aware.svc.cluster.local:9090"
+    ipc_path = "/var/run/gpu-aware/agent.ipc"
+
+    [storage]
+    data_dir = "/tmp/gpu-aware"

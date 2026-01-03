@@ -106,6 +106,8 @@ async fn load_test_health_endpoint() {
     let start = Instant::now();
     let mut handles = vec![];
 
+    let mut all_latencies: Vec<Duration> = Vec::new();
+
     for _ in 0..config.total_requests {
         let client = client.clone();
         let addr = coordinator.http_addr.clone();
@@ -127,15 +129,15 @@ async fn load_test_health_endpoint() {
         });
         handles.push(handle);
 
-        // Rate limiting: don't spawn more than concurrency at once
+        // Rate limiting: process batch when we hit concurrency limit
         if handles.len() >= config.concurrency {
             let completed: Vec<_> = futures::future::join_all(handles).await;
-            handles = completed
-                .into_iter()
-                .filter_map(|r| r.ok().flatten())
-                .map(|_| tokio::spawn(async move { Some(Duration::ZERO) }))
-                .collect();
-            handles.clear();
+            for result in completed {
+                if let Ok(Some(latency)) = result {
+                    all_latencies.push(latency);
+                }
+            }
+            handles = Vec::new();
         }
     }
 
@@ -143,10 +145,13 @@ async fn load_test_health_endpoint() {
     let remaining: Vec<_> = futures::future::join_all(handles).await;
     let elapsed = start.elapsed();
 
-    let latencies: Vec<Duration> = remaining
-        .into_iter()
-        .filter_map(|r| r.ok().flatten())
-        .collect();
+    for result in remaining {
+        if let Ok(Some(latency)) = result {
+            all_latencies.push(latency);
+        }
+    }
+
+    let latencies = all_latencies;
 
     let results = LoadTestResults::from_latencies(latencies, elapsed);
 

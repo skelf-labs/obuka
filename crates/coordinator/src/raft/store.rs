@@ -322,7 +322,6 @@ impl StateStore {
             if let Ok(serialized) = serde_json::to_vec(agent) {
                 drop(state); // Release lock before I/O
                 self.persist(TREE_AGENTS, node_id, &serialized);
-                return;
             }
         }
     }

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: gpu-aware
+description: GPU-aware training coordinator and agent for distributed ML training
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - gpu
+  - training
+  - distributed
+  - ml
+  - ai
+maintainers:
+  - name: Dipankar
+    url: https://github.com/dipankar/obuka
+sources:
+  - https://github.com/dipankar/obuka

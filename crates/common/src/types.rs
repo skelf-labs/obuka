@@ -103,17 +103,27 @@ pub struct TopologySnapshot {
     /// Node identifier.
     pub node_id: NodeId,
     /// Timestamp of the snapshot.
+    #[serde(default)]
     pub timestamp_ms: u64,
     /// GPU information.
     pub gpus: Vec<GpuInfo>,
     /// Network interface information.
+    #[serde(default)]
     pub nics: Vec<NicInfo>,
     /// NUMA topology (GPU to NUMA node mapping).
+    #[serde(default)]
     pub numa_mapping: Vec<i32>,
     /// NVSwitch presence.
+    #[serde(default)]
     pub has_nvswitch: bool,
     /// Semantic hash for change detection.
+    #[serde(default = "default_hash")]
     pub hash: SemanticHash,
+}
+
+/// Default hash value (all zeros).
+fn default_hash() -> SemanticHash {
+    [0u8; 32]
 }
 
 impl TopologySnapshot {

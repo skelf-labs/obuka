@@ -59,6 +59,14 @@ enum Commands {
         /// Raft peer addresses (comma-separated)
         #[arg(long)]
         peers: Option<String>,
+
+        /// Bootstrap a new Raft cluster (first node only)
+        #[arg(long, default_value = "false")]
+        bootstrap: bool,
+
+        /// Join an existing cluster via this peer address
+        #[arg(long)]
+        join_peer: Option<String>,
     },
 
     /// Initialize a new coordinator cluster
@@ -98,12 +106,16 @@ async fn main() -> Result<()> {
             admin_addr,
             nng_addr,
             peers,
+            bootstrap,
+            join_peer,
         }) => {
             let config = load_config(cli.config, cli.node_id)?;
             info!(
                 node_id = %config.node_id,
                 admin_addr = %admin_addr,
                 nng_addr = %nng_addr,
+                bootstrap = %bootstrap,
+                join_peer = ?join_peer,
                 "Starting coordinator"
             );
 
@@ -111,7 +123,43 @@ async fn main() -> Result<()> {
                 .map(|p| p.split(',').map(|s| s.trim().to_string()).collect())
                 .unwrap_or_default();
 
-            server::run(config, admin_addr, nng_addr, peer_list).await?;
+            // Determine effective peers for bootstrap decision:
+            // - Empty peers + bootstrap flag = bootstrap a new cluster
+            // - join_peer specified = joining existing cluster (DON'T bootstrap)
+            // - peers specified = known cluster members
+            let effective_peers = if bootstrap {
+                vec![] // Empty peers triggers bootstrap in server::run
+            } else if let Some(ref peer) = join_peer {
+                // When joining, pass the peer so we DON'T bootstrap
+                vec![peer.clone()]
+            } else {
+                peer_list
+            };
+
+            // If joining, spawn a background task to send join request AFTER server starts
+            // This avoids race condition where leader tries to replicate before we're listening
+            let join_handle = if let Some(ref peer) = join_peer {
+                let config_clone = config.clone();
+                let peer_clone = peer.clone();
+                let admin_addr_clone = admin_addr.clone();
+                Some(tokio::spawn(async move {
+                    // Wait for local server to start
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    info!(peer = %peer_clone, "Sending delayed join request after server startup");
+                    if let Err(e) = server::join_cluster(config_clone, &peer_clone, &admin_addr_clone).await {
+                        tracing::warn!(error = %e, "Join cluster returned error (may be expected)");
+                    }
+                }))
+            } else {
+                None
+            };
+
+            server::run(config, admin_addr, nng_addr, effective_peers).await?;
+
+            // Wait for join task if it exists (this won't be reached since run blocks)
+            if let Some(handle) = join_handle {
+                let _ = handle.await;
+            }
         }
 
         Some(Commands::Init { data_dir }) => {
@@ -123,7 +171,8 @@ async fn main() -> Result<()> {
         Some(Commands::Join { peer }) => {
             let config = load_config(cli.config, cli.node_id)?;
             info!(peer = %peer, "Joining existing cluster");
-            server::join_cluster(config, &peer).await?;
+            // Use admin_addr from config for this subcommand
+            server::join_cluster(config.clone(), &peer, &config.coordinator.admin_addr).await?;
         }
 
         Some(Commands::Status { addr }) => {

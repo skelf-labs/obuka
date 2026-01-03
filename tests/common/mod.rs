@@ -133,19 +133,40 @@ enabled = true
         .spawn()
         .unwrap_or_else(|e| panic!("Failed to start coordinator at {:?}: {}", bin_path, e));
 
-    // Wait for startup
+    // Wait for startup - give process time to initialize
     sleep(Duration::from_millis(500)).await;
 
-    // Wait for health check to succeed
+    // Wait for HTTP health check to succeed
     let client = reqwest::Client::new();
-    for _ in 0..20 {
+    let mut http_ready = false;
+    for i in 0..30 {
         if let Ok(response) = client.get(&format!("{}/healthz", http_addr)).send().await {
             if response.status().is_success() {
+                eprintln!("Coordinator HTTP ready after {}ms", (i + 1) * 100 + 500);
+                http_ready = true;
                 break;
             }
         }
         sleep(Duration::from_millis(100)).await;
     }
+    if !http_ready {
+        eprintln!("WARNING: Coordinator HTTP health check did not succeed");
+    }
+
+    // Wait for NNG socket to be ready by checking status endpoint
+    // The status endpoint returns agent info which requires NNG to be working
+    for i in 0..20 {
+        if let Ok(response) = client.get(&format!("{}/status", http_addr)).send().await {
+            if response.status().is_success() {
+                eprintln!("Coordinator NNG ready after additional {}ms", (i + 1) * 100);
+                break;
+            }
+        }
+        sleep(Duration::from_millis(100)).await;
+    }
+
+    // Additional grace period for NNG socket to accept connections
+    sleep(Duration::from_millis(200)).await;
 
     TestCoordinator {
         http_addr,
@@ -188,6 +209,17 @@ impl Drop for TestAgent {
 
 /// Start an agent for testing.
 pub async fn start_agent(coordinator_addr: &str, node_id: &str) -> TestAgent {
+    start_agent_with_delay(coordinator_addr, node_id, Duration::from_millis(0)).await
+}
+
+/// Start an agent for testing with an initial delay.
+/// Useful for staggered startup of multiple agents.
+pub async fn start_agent_with_delay(coordinator_addr: &str, node_id: &str, initial_delay: Duration) -> TestAgent {
+    // Apply initial delay for staggered startup
+    if !initial_delay.is_zero() {
+        sleep(initial_delay).await;
+    }
+
     let temp_dir = tempfile::tempdir().expect("Failed to create temp dir");
     let ipc_path = temp_dir.path().join("agent.ipc");
 
@@ -215,7 +247,7 @@ data_dir = "{}"
     // Start agent process
     let bin_path = get_bin_path("gpu-aware-agent");
     let ipc_path_str = ipc_path.to_string_lossy().to_string();
-    eprintln!("Starting agent from: {:?}", bin_path);
+    eprintln!("Starting agent {} from: {:?}", node_id, bin_path);
     eprintln!("Agent coordinator: {}, IPC: {}", coordinator_addr, ipc_path_str);
     let process = Command::new(&bin_path)
         .args([
@@ -230,8 +262,8 @@ data_dir = "{}"
         .spawn()
         .unwrap_or_else(|e| panic!("Failed to start agent at {:?}: {}", bin_path, e));
 
-    // Wait for startup
-    sleep(Duration::from_millis(300)).await;
+    // Wait for startup - give process time to connect
+    sleep(Duration::from_millis(500)).await;
 
     TestAgent {
         node_id: node_id.to_string(),
@@ -356,27 +388,19 @@ pub async fn submit_topology(http_addr: &str, node_id: &str, gpu_count: usize) -
         }));
     }
 
-    // TopologySnapshot structure - hash is [u8; 32], needs to be an array of 32 numbers
-    let zero_hash: Vec<u8> = vec![0u8; 32];
+    // TopologySnapshot structure - send flat (node_id inside topology)
     let topology = serde_json::json!({
         "node_id": node_id,
         "gpus": gpus,
         "nics": [],
         "numa_mapping": [],
         "has_nvswitch": gpu_count >= 8,
-        "timestamp_ms": 1234567890_u64,
-        "hash": zero_hash
-    });
-
-    // TopologySubmission wraps the topology with node_id at the top level
-    let submission = serde_json::json!({
-        "node_id": node_id,
-        "topology": topology
+        "timestamp_ms": 1234567890_u64
     });
 
     match client
         .post(&format!("{}/api/v1/topology", http_addr))
-        .json(&submission)
+        .json(&topology)
         .send()
         .await
     {
