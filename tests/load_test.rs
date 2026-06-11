@@ -67,14 +67,20 @@ impl LoadTestResults {
             0.0
         } else {
             let idx = (latency_ms.len() as f64 * 0.95) as usize;
-            latency_ms.get(idx.min(latency_ms.len() - 1)).copied().unwrap_or(0.0)
+            latency_ms
+                .get(idx.min(latency_ms.len() - 1))
+                .copied()
+                .unwrap_or(0.0)
         };
 
         let p99_latency_ms = if latency_ms.is_empty() {
             0.0
         } else {
             let idx = (latency_ms.len() as f64 * 0.99) as usize;
-            latency_ms.get(idx.min(latency_ms.len() - 1)).copied().unwrap_or(0.0)
+            latency_ms
+                .get(idx.min(latency_ms.len() - 1))
+                .copied()
+                .unwrap_or(0.0)
         };
 
         let rps = if elapsed.as_secs_f64() > 0.0 {
@@ -115,11 +121,8 @@ async fn load_test_health_endpoint() {
 
         let handle = tokio::spawn(async move {
             let req_start = Instant::now();
-            let result = tokio::time::timeout(
-                timeout,
-                client.get(&format!("{}/healthz", addr)).send(),
-            )
-            .await;
+            let result =
+                tokio::time::timeout(timeout, client.get(format!("{}/healthz", addr)).send()).await;
             let latency = req_start.elapsed();
 
             match result {
@@ -167,7 +170,10 @@ async fn load_test_health_endpoint() {
 
     // Assert minimum performance
     assert!(results.rps > 10.0, "RPS should be at least 10");
-    assert!(results.avg_latency_ms < 500.0, "Avg latency should be under 500ms");
+    assert!(
+        results.avg_latency_ms < 500.0,
+        "Avg latency should be under 500ms"
+    );
 
     coordinator.shutdown().await;
 }
@@ -211,7 +217,7 @@ async fn load_test_topology_submission() {
 
                 let req_start = Instant::now();
                 let result = client
-                    .post(&format!("{}/api/v1/topology", addr))
+                    .post(format!("{}/api/v1/topology", addr))
                     .json(&topology)
                     .send()
                     .await;
@@ -245,8 +251,14 @@ async fn load_test_topology_submission() {
     println!("RPS: {:.2}", results.rps);
 
     // Assert minimum performance
-    assert!(results.successful > 0, "At least some requests should succeed");
-    assert!(results.avg_latency_ms < 1000.0, "Avg latency should be under 1s");
+    assert!(
+        results.successful > 0,
+        "At least some requests should succeed"
+    );
+    assert!(
+        results.avg_latency_ms < 1000.0,
+        "Avg latency should be under 1s"
+    );
 
     coordinator.shutdown().await;
 }
@@ -276,14 +288,14 @@ async fn load_test_plan_retrieval() {
     });
 
     client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&topology)
         .send()
         .await
         .expect("Topology submission failed");
 
     client
-        .post(&format!("{}/api/v1/replan", coordinator.http_addr))
+        .post(format!("{}/api/v1/replan", coordinator.http_addr))
         .send()
         .await
         .expect("Replan failed");
@@ -304,7 +316,7 @@ async fn load_test_plan_retrieval() {
 
             let handle = tokio::spawn(async move {
                 let req_start = Instant::now();
-                let result = client.get(&format!("{}/api/v1/plans", addr)).send().await;
+                let result = client.get(format!("{}/api/v1/plans", addr)).send().await;
                 let latency = req_start.elapsed();
 
                 match result {
@@ -334,7 +346,10 @@ async fn load_test_plan_retrieval() {
     println!("P95 latency: {:.2}ms", results.p95_latency_ms);
     println!("RPS: {:.2}", results.rps);
 
-    assert!(results.successful > 0, "At least some requests should succeed");
+    assert!(
+        results.successful > 0,
+        "At least some requests should succeed"
+    );
 
     coordinator.shutdown().await;
 }

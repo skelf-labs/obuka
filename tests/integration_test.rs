@@ -3,8 +3,6 @@
 //! These tests verify the complete flow from coordinator to agent,
 //! including plan generation, distribution, and metrics collection.
 
-use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::time::sleep;
@@ -77,7 +75,7 @@ async fn test_topology_submission() {
 
     let client = reqwest::Client::new();
     let response = client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&topology)
         .send()
         .await
@@ -87,7 +85,7 @@ async fn test_topology_submission() {
 
     // Trigger replan
     let response = client
-        .post(&format!("{}/api/v1/replan", coordinator.http_addr))
+        .post(format!("{}/api/v1/replan", coordinator.http_addr))
         .send()
         .await
         .expect("Replan trigger failed");
@@ -187,7 +185,7 @@ async fn test_invalid_topology_rejected() {
 
     let client = reqwest::Client::new();
     let response = client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&invalid_topology)
         .send()
         .await
@@ -214,7 +212,7 @@ async fn test_empty_topology() {
 
     let client = reqwest::Client::new();
     let response = client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&empty_topology)
         .send()
         .await
@@ -257,7 +255,7 @@ async fn test_concurrent_topology_submissions() {
             });
 
             client
-                .post(&format!("{}/api/v1/topology", http_addr))
+                .post(format!("{}/api/v1/topology", http_addr))
                 .json(&topology)
                 .send()
                 .await
@@ -267,7 +265,10 @@ async fn test_concurrent_topology_submissions() {
 
     // All submissions should succeed
     for handle in handles {
-        let response = handle.await.expect("Task panicked").expect("Request failed");
+        let response = handle
+            .await
+            .expect("Task panicked")
+            .expect("Request failed");
         assert!(response.status().is_success());
     }
 
@@ -303,7 +304,7 @@ async fn test_large_topology_plan_generation() {
 
     let client = reqwest::Client::new();
     let response = client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&topology)
         .send()
         .await
@@ -313,7 +314,7 @@ async fn test_large_topology_plan_generation() {
 
     // Trigger replan
     let response = client
-        .post(&format!("{}/api/v1/replan", coordinator.http_addr))
+        .post(format!("{}/api/v1/replan", coordinator.http_addr))
         .send()
         .await
         .expect("Replan failed");
@@ -359,7 +360,7 @@ async fn test_repeated_replan_requests() {
     });
 
     client
-        .post(&format!("{}/api/v1/topology", coordinator.http_addr))
+        .post(format!("{}/api/v1/topology", coordinator.http_addr))
         .json(&topology)
         .send()
         .await
@@ -368,7 +369,7 @@ async fn test_repeated_replan_requests() {
     // Send multiple replan requests in quick succession
     for _ in 0..5 {
         let response = client
-            .post(&format!("{}/api/v1/replan", coordinator.http_addr))
+            .post(format!("{}/api/v1/replan", coordinator.http_addr))
             .send()
             .await
             .expect("Replan failed");
@@ -404,7 +405,7 @@ async fn test_method_not_allowed() {
 
     // DELETE on health endpoint should fail
     let response = client
-        .delete(&format!("{}/healthz", coordinator.http_addr))
+        .delete(format!("{}/healthz", coordinator.http_addr))
         .send()
         .await
         .expect("Request failed");

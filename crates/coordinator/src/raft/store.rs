@@ -69,7 +69,9 @@ impl StateStore {
         info!("Loading state from disk");
 
         // Load agents
-        let agents_tree = self.db.open_tree(TREE_AGENTS)
+        let agents_tree = self
+            .db
+            .open_tree(TREE_AGENTS)
             .map_err(|e| format!("Failed to open agents tree: {}", e))?;
         let mut state = self.state.write().await;
         for item in agents_tree.iter() {
@@ -86,7 +88,9 @@ impl StateStore {
         info!(count = state.agents.len(), "Loaded agents");
 
         // Load topologies
-        let topo_tree = self.db.open_tree(TREE_TOPOLOGIES)
+        let topo_tree = self
+            .db
+            .open_tree(TREE_TOPOLOGIES)
             .map_err(|e| format!("Failed to open topologies tree: {}", e))?;
         for item in topo_tree.iter() {
             match item {
@@ -100,7 +104,9 @@ impl StateStore {
         info!(count = state.topologies.len(), "Loaded topologies");
 
         // Load plans
-        let plans_tree = self.db.open_tree(TREE_PLANS)
+        let plans_tree = self
+            .db
+            .open_tree(TREE_PLANS)
             .map_err(|e| format!("Failed to open plans tree: {}", e))?;
         for item in plans_tree.iter() {
             match item {
@@ -116,7 +122,9 @@ impl StateStore {
         info!(count = state.plans.len(), "Loaded plans");
 
         // Load runs
-        let runs_tree = self.db.open_tree(TREE_RUNS)
+        let runs_tree = self
+            .db
+            .open_tree(TREE_RUNS)
             .map_err(|e| format!("Failed to open runs tree: {}", e))?;
         for item in runs_tree.iter() {
             match item {
@@ -132,7 +140,9 @@ impl StateStore {
         info!(count = state.runs.len(), "Loaded runs");
 
         // Load config
-        let config_tree = self.db.open_tree(TREE_CONFIG)
+        let config_tree = self
+            .db
+            .open_tree(TREE_CONFIG)
             .map_err(|e| format!("Failed to open config tree: {}", e))?;
         for item in config_tree.iter() {
             match item {
@@ -147,7 +157,9 @@ impl StateStore {
         drop(state);
 
         // Load versions
-        let versions_tree = self.db.open_tree(TREE_VERSIONS)
+        let versions_tree = self
+            .db
+            .open_tree(TREE_VERSIONS)
             .map_err(|e| format!("Failed to open versions tree: {}", e))?;
         let mut versions = self.versions.write().await;
         for item in versions_tree.iter() {
@@ -235,19 +247,18 @@ impl StateStore {
     // === Plan Operations ===
 
     /// Store a plan.
-    pub async fn store_plan(
-        &self,
-        plan_type: PlanType,
-        plan_id: String,
-        data: Vec<u8>,
-    ) -> u64 {
+    pub async fn store_plan(&self, plan_type: PlanType, plan_id: String, data: Vec<u8>) -> u64 {
         let mut versions = self.versions.write().await;
         let version = versions.entry(plan_type).or_insert(0);
         *version += 1;
         let new_version = *version;
 
         // Persist version
-        self.persist(TREE_VERSIONS, &plan_type.to_string(), new_version.to_string().as_bytes());
+        self.persist(
+            TREE_VERSIONS,
+            &plan_type.to_string(),
+            new_version.to_string().as_bytes(),
+        );
         drop(versions);
 
         let entry = PlanEntry {
@@ -446,4 +457,3 @@ fn parse_plan_type(s: &str) -> Option<PlanType> {
         _ => None,
     }
 }
-

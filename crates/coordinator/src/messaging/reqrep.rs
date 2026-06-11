@@ -19,7 +19,11 @@ pub struct ReqRepServer {
 
 impl ReqRepServer {
     /// Create a new REQ/REP server with optional encryption.
-    pub fn new(addr: &str, handler: Arc<MessageHandler>, api_key: Option<&str>) -> Result<Self, nng::Error> {
+    pub fn new(
+        addr: &str,
+        handler: Arc<MessageHandler>,
+        api_key: Option<&str>,
+    ) -> Result<Self, nng::Error> {
         let socket = Socket::new(Protocol::Rep0)?;
 
         // Set socket options
@@ -30,8 +34,7 @@ impl ReqRepServer {
         socket.listen(addr)?;
 
         // Create encryption (uses api_key as shared secret)
-        let encryption = OptionalEncryption::new(api_key)
-            .map_err(|_| nng::Error::Internal)?;
+        let encryption = OptionalEncryption::new(api_key).map_err(|_| nng::Error::Internal)?;
 
         info!(
             addr = %addr,
@@ -55,7 +58,11 @@ impl ReqRepServer {
             Err(e) => return Err(e),
         };
 
-        debug!(len = msg.len(), encrypted = self.encryption.is_enabled(), "Received request");
+        debug!(
+            len = msg.len(),
+            encrypted = self.encryption.is_enabled(),
+            "Received request"
+        );
 
         // Decrypt if encryption is enabled
         let plaintext = match self.encryption.decrypt(&msg) {

@@ -23,8 +23,7 @@ pub enum SigningError {
 }
 
 /// Signed envelope wrapping plan data.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct SignedEnvelope {
     /// Content hash.
     pub content_hash: SemanticHash,
@@ -84,7 +83,7 @@ impl SignedEnvelope {
 
 /// Compute SHA-256 hash of content.
 fn compute_hash(content: &[u8]) -> SemanticHash {
-    use sha2::{Sha256, Digest};
+    use sha2::{Digest, Sha256};
 
     let mut hasher = Sha256::new();
     hasher.update(content);

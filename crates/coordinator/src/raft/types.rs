@@ -1,10 +1,10 @@
 //! Type definitions for state management and Raft consensus.
 
+use gpu_aware_common::types::TopologySnapshot;
 use openraft::BasicNode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Cursor;
-use gpu_aware_common::types::TopologySnapshot;
 
 // Re-export PlanType from common crate
 pub use gpu_aware_common::types::PlanType;
@@ -42,9 +42,7 @@ pub enum CoordinatorRequest {
         gpu_count: u32,
     },
     /// Deregister an agent.
-    DeregisterAgent {
-        node_id: String,
-    },
+    DeregisterAgent { node_id: String },
     /// Start a training run.
     StartRun {
         run_id: String,
@@ -52,14 +50,9 @@ pub enum CoordinatorRequest {
         nodes: Vec<String>,
     },
     /// End a training run.
-    EndRun {
-        run_id: String,
-    },
+    EndRun { run_id: String },
     /// Store a configuration value.
-    StoreConfig {
-        key: String,
-        value: Vec<u8>,
-    },
+    StoreConfig { key: String, value: Vec<u8> },
 }
 
 /// Response types from Raft.

@@ -106,13 +106,26 @@ impl CoordinatorClient {
 
     /// Create a new coordinator client with authentication (uses default timeouts).
     #[allow(dead_code)]
-    pub fn with_auth(node_id: NodeId, coordinator_addr: String, auth_token: Option<String>) -> Self {
-        Self::with_config(node_id, coordinator_addr, auth_token, DEFAULT_SEND_TIMEOUT_MS, DEFAULT_RECV_TIMEOUT_MS)
+    pub fn with_auth(
+        node_id: NodeId,
+        coordinator_addr: String,
+        auth_token: Option<String>,
+    ) -> Self {
+        Self::with_config(
+            node_id,
+            coordinator_addr,
+            auth_token,
+            DEFAULT_SEND_TIMEOUT_MS,
+            DEFAULT_RECV_TIMEOUT_MS,
+        )
     }
 
     /// Connect to the coordinator.
     fn connect(&self) -> Result<(), String> {
-        let mut state = self.state.lock().map_err(|e| format!("Lock poisoned: {}", e))?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|e| format!("Lock poisoned: {}", e))?;
 
         if state.socket.is_some() {
             return Ok(());
@@ -120,7 +133,8 @@ impl CoordinatorClient {
 
         info!(addr = %self.coordinator_addr, "Connecting to coordinator");
 
-        let socket = Socket::new(Protocol::Req0).map_err(|e| format!("Failed to create socket: {}", e))?;
+        let socket =
+            Socket::new(Protocol::Req0).map_err(|e| format!("Failed to create socket: {}", e))?;
 
         // Set socket options with configurable timeouts
         socket
@@ -140,26 +154,38 @@ impl CoordinatorClient {
 
     /// Send request and receive response.
     fn send_request(&self, request: &AgentRequest) -> Result<CoordinatorResponse, String> {
-        let state = self.state.lock().map_err(|e| format!("Lock poisoned: {}", e))?;
+        let state = self
+            .state
+            .lock()
+            .map_err(|e| format!("Lock poisoned: {}", e))?;
         let socket = state.socket.as_ref().ok_or("not connected")?;
 
         // Serialize request
-        let plaintext = serde_json::to_vec(request).map_err(|e| format!("Failed to serialize request: {}", e))?;
+        let plaintext = serde_json::to_vec(request)
+            .map_err(|e| format!("Failed to serialize request: {}", e))?;
 
         // Encrypt if encryption is enabled
-        let data = self.encryption.encrypt(&plaintext)
+        let data = self
+            .encryption
+            .encrypt(&plaintext)
             .map_err(|e| format!("Failed to encrypt request: {}", e))?;
 
-        socket.send(&data).map_err(|(_, e)| format!("Failed to send request: {}", e))?;
+        socket
+            .send(&data)
+            .map_err(|(_, e)| format!("Failed to send request: {}", e))?;
 
-        let msg = socket.recv().map_err(|e| format!("Failed to receive response: {}", e))?;
+        let msg = socket
+            .recv()
+            .map_err(|e| format!("Failed to receive response: {}", e))?;
 
         // Decrypt if encryption is enabled
-        let decrypted = self.encryption.decrypt(&msg)
+        let decrypted = self
+            .encryption
+            .decrypt(&msg)
             .map_err(|e| format!("Failed to decrypt response: {}", e))?;
 
-        let response: CoordinatorResponse =
-            serde_json::from_slice(&decrypted).map_err(|e| format!("Failed to parse response: {}", e))?;
+        let response: CoordinatorResponse = serde_json::from_slice(&decrypted)
+            .map_err(|e| format!("Failed to parse response: {}", e))?;
 
         Ok(response)
     }
@@ -192,7 +218,10 @@ impl CoordinatorClient {
                         tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
 
                         // Try to reconnect if needed
-                        if e.contains("not connected") || e.contains("Failed to send") || e.contains("Failed to receive") {
+                        if e.contains("not connected")
+                            || e.contains("Failed to send")
+                            || e.contains("Failed to receive")
+                        {
                             if let Err(reconnect_err) = self.connect() {
                                 warn!(error = %reconnect_err, "Reconnect failed");
                             }
@@ -219,8 +248,7 @@ impl CoordinatorClient {
 
         self.connect()?;
 
-        let hostname = std::env::var("HOSTNAME")
-            .unwrap_or_else(|_| "unknown".to_string());
+        let hostname = std::env::var("HOSTNAME").unwrap_or_else(|_| "unknown".to_string());
 
         let request = AgentRequest::Register(RegisterRequest {
             node_id: self.node_id.clone(),
@@ -230,12 +258,17 @@ impl CoordinatorClient {
             auth_token: self.auth_token.clone(),
         });
 
-        let response = self.send_request_with_retry(&request, DEFAULT_MAX_RETRIES).await?;
+        let response = self
+            .send_request_with_retry(&request, DEFAULT_MAX_RETRIES)
+            .await?;
 
         match response {
             CoordinatorResponse::RegisterAck(ack) => {
                 if ack.success {
-                    let mut state = self.state.lock().map_err(|e| format!("Lock poisoned: {}", e))?;
+                    let mut state = self
+                        .state
+                        .lock()
+                        .map_err(|e| format!("Lock poisoned: {}", e))?;
                     state.connected = true;
                     state.session_token = Some(ack.session_token);
 
@@ -271,16 +304,20 @@ impl CoordinatorClient {
                     Err("registration rejected".to_string())
                 }
             }
-            CoordinatorResponse::Error(err) => {
-                Err(format!("registration failed: {:?} - {}", err.code, err.message))
-            }
+            CoordinatorResponse::Error(err) => Err(format!(
+                "registration failed: {:?} - {}",
+                err.code, err.message
+            )),
             _ => Err("unexpected response type".to_string()),
         }
     }
 
     /// Check if connected (helper method).
     fn is_connected_internal(&self) -> Result<bool, String> {
-        let state = self.state.lock().map_err(|e| format!("Lock poisoned: {}", e))?;
+        let state = self
+            .state
+            .lock()
+            .map_err(|e| format!("Lock poisoned: {}", e))?;
         Ok(state.connected)
     }
 
@@ -332,9 +369,10 @@ impl CoordinatorClient {
                 }
                 Ok(())
             }
-            Ok(CoordinatorResponse::Error(err)) => {
-                Err(format!("heartbeat failed: {:?} - {}", err.code, err.message))
-            }
+            Ok(CoordinatorResponse::Error(err)) => Err(format!(
+                "heartbeat failed: {:?} - {}",
+                err.code, err.message
+            )),
             Ok(_) => Err("unexpected response type".to_string()),
             Err(e) => {
                 self.mark_disconnected();
@@ -361,11 +399,15 @@ impl CoordinatorClient {
             topology,
         });
 
-        match self.send_request_with_retry(&request, DEFAULT_MAX_RETRIES).await? {
+        match self
+            .send_request_with_retry(&request, DEFAULT_MAX_RETRIES)
+            .await?
+        {
             CoordinatorResponse::TopologyAck(ack) => Ok(ack.version),
-            CoordinatorResponse::Error(err) => {
-                Err(format!("topology submission failed: {:?} - {}", err.code, err.message))
-            }
+            CoordinatorResponse::Error(err) => Err(format!(
+                "topology submission failed: {:?} - {}",
+                err.code, err.message
+            )),
             _ => Err("unexpected response type".to_string()),
         }
     }
@@ -385,7 +427,10 @@ impl CoordinatorClient {
             current_versions: vec![],
         });
 
-        match self.send_request_with_retry(&request, DEFAULT_MAX_RETRIES).await? {
+        match self
+            .send_request_with_retry(&request, DEFAULT_MAX_RETRIES)
+            .await?
+        {
             CoordinatorResponse::Plan(resp) => {
                 let mut bundle = LocalPlanBundle::default();
                 let has_verifying_key = self.get_verifying_key().is_some();
@@ -423,19 +468,16 @@ impl CoordinatorClient {
                 }
                 Ok(bundle)
             }
-            CoordinatorResponse::Error(err) => {
-                Err(format!("plan request failed: {:?} - {}", err.code, err.message))
-            }
+            CoordinatorResponse::Error(err) => Err(format!(
+                "plan request failed: {:?} - {}",
+                err.code, err.message
+            )),
             _ => Err("unexpected response type".to_string()),
         }
     }
 
     /// Start a training session.
-    pub async fn start_session(
-        &self,
-        run_id: &str,
-        model_id: &str,
-    ) -> Result<SessionInfo, String> {
+    pub async fn start_session(&self, run_id: &str, model_id: &str) -> Result<SessionInfo, String> {
         if !self.is_connected_internal()? {
             return Err("not connected".to_string());
         }
@@ -454,7 +496,10 @@ impl CoordinatorClient {
             features: vec![PlanType::Tac, PlanType::Ago],
         });
 
-        match self.send_request_with_retry(&request, DEFAULT_MAX_RETRIES).await? {
+        match self
+            .send_request_with_retry(&request, DEFAULT_MAX_RETRIES)
+            .await?
+        {
             CoordinatorResponse::SessionStarted(resp) => {
                 if resp.success {
                     let mut bundle = LocalPlanBundle::default();
@@ -499,9 +544,10 @@ impl CoordinatorClient {
                     Err("session start rejected".to_string())
                 }
             }
-            CoordinatorResponse::Error(err) => {
-                Err(format!("session start failed: {:?} - {}", err.code, err.message))
-            }
+            CoordinatorResponse::Error(err) => Err(format!(
+                "session start failed: {:?} - {}",
+                err.code, err.message
+            )),
             _ => Err("unexpected response type".to_string()),
         }
     }
@@ -524,7 +570,10 @@ impl CoordinatorClient {
             final_metrics: None,
         });
 
-        match self.send_request_with_retry(&request, DEFAULT_MAX_RETRIES).await? {
+        match self
+            .send_request_with_retry(&request, DEFAULT_MAX_RETRIES)
+            .await?
+        {
             CoordinatorResponse::SessionEnded(resp) => {
                 if resp.success {
                     Ok(())
@@ -532,9 +581,10 @@ impl CoordinatorClient {
                     Err("session end failed".to_string())
                 }
             }
-            CoordinatorResponse::Error(err) => {
-                Err(format!("session end failed: {:?} - {}", err.code, err.message))
-            }
+            CoordinatorResponse::Error(err) => Err(format!(
+                "session end failed: {:?} - {}",
+                err.code, err.message
+            )),
             _ => Err("unexpected response type".to_string()),
         }
     }

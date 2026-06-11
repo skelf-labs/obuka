@@ -5,8 +5,8 @@
 
 #![allow(dead_code)]
 
-use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use tracing::{debug, info, warn};
 
 use gpu_aware_common::types::{GpuInfo, GpuVendor, NicInfo, TopologySnapshot};
@@ -338,7 +338,7 @@ impl TacPlanner {
             match topo.gpus[0].vendor {
                 GpuVendor::Nvidia => 300.0, // Conservative NVLink estimate
                 GpuVendor::Amd => 100.0,    // AMD Infinity Fabric
-                _ => 16.0,                   // PCIe fallback
+                _ => 16.0,                  // PCIe fallback
             }
         } else {
             0.0 // Single GPU, no intra-node comm needed
@@ -368,9 +368,9 @@ impl TacPlanner {
 
     /// Compute a hash of the topology for change detection.
     fn compute_topology_hash(&self, topologies: &HashMap<String, TopologySnapshot>) -> Vec<u8> {
+        use std::collections::hash_map::DefaultHasher;
         use std::collections::BTreeMap;
         use std::hash::{Hash, Hasher};
-        use std::collections::hash_map::DefaultHasher;
 
         let mut hasher = DefaultHasher::new();
 

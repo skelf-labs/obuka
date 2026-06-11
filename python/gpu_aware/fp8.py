@@ -119,6 +119,7 @@ class Fp8Manager:
         self._agent = agent
         self._session: Any = None
         self._context: Fp8Context | None = None
+        self._recipe: Any = None
 
     def request_policy(self, model_id: str) -> Fp8Policy:
         """Request FP8 policy for a model.
@@ -167,26 +168,97 @@ class Fp8Manager:
         import logging
 
         logger = logging.getLogger(__name__)
-        wrapped_count = 0
 
-        # Apply FP8 to matching layers
+        # Hardware gate: Transformer Engine refuses FP8 GEMMs on devices below
+        # SM 8.9 (Ada/Hopper). Earlier hardware (A100 = SM 8.0, RTX 3090 = SM
+        # 8.6) raises mid-step with the cryptic "Device compute capability 8.9
+        # or higher required for FP8 execution", which is hard to recover from.
+        # Check up-front and degrade cleanly instead.
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                cap = torch.cuda.get_device_capability(0)
+                cap_num = cap[0] * 10 + cap[1]
+                if cap_num < 89:
+                    logger.warning(
+                        "FP8 requested but GPU compute capability is %d.%d "
+                        "(< 8.9). Transformer Engine FP8 needs Ada (4090) or "
+                        "Hopper (H100). Falling back to BF16; the model is "
+                        "returned unchanged so training continues.",
+                        cap[0], cap[1],
+                    )
+                    model._obuka_fp8 = False
+                    model._obuka_fp8_recipe = None
+                    model._obuka_fp8_skip_reason = f"sm_{cap[0]}{cap[1]}_below_sm89"
+                    return model
+        except ImportError:
+            pass
+
+        # Build the FP8 recipe once and stash it on the model; the training loop
+        # enters `fp8_autocast(model)` (below) which uses it. Layers are then
+        # replaced in-place with TE FP8 layers so real FP8 GEMMs execute.
+        self._recipe = self._build_recipe(policy, logger)
+        model._obuka_fp8_recipe = self._recipe
+        model._obuka_fp8 = self._recipe is not None
+        if self._recipe is None:
+            return model
+
+        try:
+            import torch
+            import torch.nn as nn
+            import transformer_engine.pytorch as te
+        except ImportError as exc:
+            logger.warning("FP8 layer swap skipped: %s", exc)
+            return model
+        if not torch.cuda.is_available():
+            return model
+
+        # Collect all (parent, child_name, linear) tuples BEFORE mutating the
+        # model. Iterating ``named_modules()`` while swapping submodules in the
+        # same loop was the previous bug: ``dict(model.named_modules())`` inside
+        # the loop re-walked a partially-mutated tree, sometimes missing layers
+        # entirely. Two passes is cheap and correct.
+        targets: list[tuple[nn.Module, str, nn.Linear]] = []
         for name, module in model.named_modules():
-            if self._should_apply_fp8(name, module, policy):
-                wrapped_module = self._apply_fp8_to_module(module, policy)
-                if wrapped_module is not module:
-                    # Module was wrapped, update parent reference
-                    parent_name = ".".join(name.split(".")[:-1])
-                    child_name = name.split(".")[-1]
-                    if parent_name:
-                        parent = dict(model.named_modules())[parent_name]
-                        setattr(parent, child_name, wrapped_module)
-                    else:
-                        # Top-level module
-                        model = wrapped_module
-                wrapped_count += 1
+            if not isinstance(module, nn.Linear):
+                continue
+            if not self._matches_layer_pattern(name, policy):
+                continue
+            if "." in name:
+                parent_name, child = name.rsplit(".", 1)
+                parent: nn.Module = model
+                for part in parent_name.split("."):
+                    parent = getattr(parent, part)
+            else:
+                # Top-level Linear (rare in our blocks but handle it).
+                parent, child = model, name
+            targets.append((parent, child, module))
 
-        logger.info(f"Applied FP8 to {wrapped_count} modules")
+        swapped = 0
+        for parent, child, old in targets:
+            try:
+                new = te.Linear(old.in_features, old.out_features, bias=old.bias is not None)
+                with torch.no_grad():
+                    new.weight.copy_(old.weight)
+                    if old.bias is not None:
+                        new.bias.copy_(old.bias)
+                new.to(old.weight.device)
+                setattr(parent, child, new)
+                swapped += 1
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("FP8 swap failed for %s.%s: %s", type(parent).__name__, child, exc)
+
+        model._obuka_fp8_swap_count = swapped
+        logger.info("Applied FP8 (te.Linear) to %d modules", swapped)
         return model
+
+    @staticmethod
+    def _matches_layer_pattern(name: str, policy: Fp8Policy) -> bool:
+        for pattern in policy.layers or ["*"]:
+            if pattern == "*" or fnmatch.fnmatch(name, pattern):
+                return True
+        return False
 
     def _should_apply_fp8(
         self,
@@ -268,58 +340,70 @@ class Fp8Manager:
         logger.info(f"No FP8 support for device: {device_name}")
         return module
 
+    @staticmethod
+    def _build_recipe(policy: Fp8Policy, logger: Any) -> Any:
+        """Build a TransformerEngine FP8 recipe from the policy, or None.
+
+        Returns None when TE is unavailable (the model then trains unchanged),
+        so callers can treat `None` as "FP8 not active".
+        """
+        try:
+            from transformer_engine.common.recipe import DelayedScaling, Format
+        except ImportError:
+            logger.warning(
+                "TransformerEngine not available; FP8 inactive. "
+                "Install with: pip install transformer-engine"
+            )
+            return None
+
+        fp8_format = {
+            "e4m3": Format.E4M3,
+            "e5m2": Format.E5M2,
+            "hybrid": Format.HYBRID,
+        }.get(policy.format.lower(), Format.HYBRID)
+
+        return DelayedScaling(
+            margin=getattr(policy, "margin", 0),
+            fp8_format=fp8_format,
+            amax_history_len=getattr(policy, "amax_history_len", 1024),
+            amax_compute_algo="max",
+        )
+
     def _apply_nvidia_fp8(
         self,
         module: nn.Module,
         policy: Fp8Policy,
         logger: Any,
     ) -> nn.Module:
-        """Apply NVIDIA TransformerEngine FP8.
+        """Replace an ``nn.Linear`` with a TransformerEngine ``te.Linear``.
 
-        Args:
-            module: Module to wrap.
-            policy: FP8 policy.
-            logger: Logger instance.
-
-        Returns:
-            FP8-wrapped module.
+        This is the fix for the previously-inert FP8 path: rather than stashing
+        a recipe and returning the unchanged module, we substitute a TE layer
+        (copying weights) so that, under ``fp8_autocast``, the GEMM actually runs
+        in FP8. Non-Linear modules and the no-TE case are returned unchanged.
         """
         try:
+            import torch
+            import torch.nn as nn
             import transformer_engine.pytorch as te
-            from transformer_engine.common.recipe import DelayedScaling, Format
         except ImportError:
-            logger.warning(
-                "NVIDIA TransformerEngine not available. "
-                "Install with: pip install transformer-engine"
-            )
             return module
 
-        # Map policy format to TE format
-        format_map = {
-            "e4m3": Format.E4M3,
-            "e5m2": Format.E5M2,
-            "hybrid": Format.HYBRID,
-        }
-        fp8_format = format_map.get(policy.format, Format.HYBRID)
+        if not isinstance(module, nn.Linear):
+            return module
 
-        # Create FP8 recipe
-        recipe = DelayedScaling(
-            margin=policy.margin if hasattr(policy, "margin") else 0,
-            fp8_format=fp8_format,
-            amax_history_len=getattr(policy, "amax_history_len", 1024),
-            amax_compute_algo="max",
+        te_linear = te.Linear(
+            module.in_features,
+            module.out_features,
+            bias=module.bias is not None,
         )
-
-        # Store recipe for use in forward pass
-        module._te_fp8_recipe = recipe
-        module._te_fp8_enabled = True
-
-        logger.info(
-            f"Applied NVIDIA TransformerEngine FP8: format={fp8_format}, "
-            f"margin={getattr(policy, 'margin', 0)}"
-        )
-
-        return module
+        with torch.no_grad():
+            te_linear.weight.copy_(module.weight)
+            if module.bias is not None:
+                te_linear.bias.copy_(module.bias)
+        # Preserve device/dtype of the original parameter.
+        te_linear.to(module.weight.device)
+        return te_linear
 
     def _apply_amd_fp8(
         self,
@@ -409,6 +493,30 @@ class Fp8Manager:
             Calibration context manager.
         """
         return CalibrationContext(self, calibration_steps)
+
+    @contextmanager
+    def fp8_autocast(self, model: nn.Module) -> Iterator[None]:
+        """Wrap the forward/backward of a model whose Linears were replaced with
+        TE layers by :meth:`wrap_model`. No-op when FP8 is inactive (no TE / not
+        wrapped), so the training loop can always use it unconditionally.
+
+        Example:
+            ```python
+            model = manager.wrap_model(model, policy)
+            for batch in loader:
+                with manager.fp8_autocast(model):
+                    loss = model(batch).loss
+                loss.backward()
+            ```
+        """
+        recipe = getattr(model, "_obuka_fp8_recipe", None)
+        if recipe is None:
+            yield
+            return
+        import transformer_engine.pytorch as te
+
+        with te.fp8_autocast(enabled=True, fp8_recipe=recipe):
+            yield
 
     @contextmanager
     def fp8_context(self, policy: Fp8Policy) -> Iterator[Fp8Context]:

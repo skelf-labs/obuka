@@ -1,0 +1,11 @@
+# Just the all-joint arm — to complete the super-additivity sweep after the
+# original run hit its budget cap with the other two arms already done.
+name: superadd-8gpu-joint
+model: gpt-350m
+world_size: 8
+steps: 80
+warmup_steps: 15
+seeds: [0]
+
+arms:
+  - {name: all-joint, features: [tac, ago, fp8], planner: joint}

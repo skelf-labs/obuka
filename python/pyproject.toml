@@ -33,6 +33,11 @@ dev = [
     "mypy>=1.0",
     "ruff>=0.1",
 ]
+# FP8 on NVIDIA Hopper+ requires Transformer Engine. Installed on the GPU
+# instance (vast.ai), not on the CPU control box.
+fp8 = [
+    "transformer-engine>=1.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/dipankar/obuka"

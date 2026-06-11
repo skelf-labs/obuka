@@ -7,7 +7,7 @@ use tracing::{debug, info};
 use gpu_aware_common::types::{NodeId, TopologySnapshot, Version};
 use gpu_aware_protocol::plans::{AgoPlan, Fp8Plan, TacPlan};
 
-use crate::planner::{AgoPlanner, Fp8Planner, TacPlanner};
+use crate::planner::{AgoPlanner, Fp8Planner, JointDecision, JointPlanner, TacPlanner};
 use crate::raft::StateStore;
 use crate::server::PlanVersions;
 
@@ -60,6 +60,15 @@ pub struct CoordinatorState {
 
     /// FP8 planner.
     fp8_planner: Fp8Planner,
+
+    /// Cross-aware joint planner (co-designs TAC/AGO/FP8).
+    joint_planner: JointPlanner,
+
+    /// Whether joint planning is active (off = independent planners, for ablation).
+    joint_enabled: bool,
+
+    /// Most recent joint decision (for telemetry/inspection).
+    last_joint_decision: Option<JointDecision>,
 }
 
 /// Agent connection info.
@@ -101,7 +110,24 @@ impl CoordinatorState {
             tac_planner: TacPlanner::new(),
             ago_planner: AgoPlanner::new(),
             fp8_planner: Fp8Planner::new(),
+            joint_planner: JointPlanner::default_model(),
+            joint_enabled: true,
+            last_joint_decision: None,
         }
+    }
+
+    /// Enable/disable cross-aware joint planning (used for ablation experiments).
+    /// Wired into the messaging handler once the per-feature toggle lands.
+    #[allow(dead_code)]
+    pub fn set_joint_enabled(&mut self, enabled: bool) {
+        self.joint_enabled = enabled;
+    }
+
+    /// Most recent joint-planner decision, if any.
+    /// Exposed for telemetry/inspection (the dashboard reads this).
+    #[allow(dead_code)]
+    pub fn last_joint_decision(&self) -> Option<&JointDecision> {
+        self.last_joint_decision.as_ref()
     }
 
     /// Load state from persistent store.
@@ -167,11 +193,13 @@ impl CoordinatorState {
     }
 
     /// Get leader ID.
+    #[allow(dead_code)]
     pub fn leader_id(&self) -> Option<&str> {
         self.leader_id.as_deref()
     }
 
     /// Get state name.
+    #[allow(dead_code)]
     pub fn state_name(&self) -> &'static str {
         match self.state {
             State::Standalone => "standalone",
@@ -271,12 +299,18 @@ impl CoordinatorState {
             return Err("not leader".to_string());
         }
 
-        info!("Triggering replan with {} topologies", self.topologies.len());
+        info!(
+            "Triggering replan with {} topologies",
+            self.topologies.len()
+        );
 
         // Generate TAC plan if we have topologies
         if !self.topologies.is_empty() {
             self.tac_version += 1;
-            match self.tac_planner.generate_plan(&self.topologies, self.tac_version) {
+            match self
+                .tac_planner
+                .generate_plan(&self.topologies, self.tac_version)
+            {
                 Ok(plan) => {
                     info!(
                         plan_id = %plan.plan_id,
@@ -295,10 +329,30 @@ impl CoordinatorState {
         // Generate AGO plan
         self.ago_version += 1;
         let world_size = self.topologies.values().map(|t| t.gpus.len() as u32).sum();
-        let ago_plan = self.ago_planner.generate_plan(None, world_size, self.ago_version);
+        let mut ago_plan = self
+            .ago_planner
+            .generate_plan(None, world_size, self.ago_version);
+
+        // Cross-aware joint planning: co-tune the AGO bucket size against the
+        // topology + FP8 setting (the Python comm-hook consumes this directly).
+        // When disabled, the independent AgoPlanner output stands (ablation).
+        if self.joint_enabled {
+            if let Some(decision) = self.joint_planner.decide(&self.topologies) {
+                ago_plan.buckets.bucket_size_bytes = decision.bucket_bytes();
+                info!(
+                    bucket_bytes = decision.bucket_bytes(),
+                    collective = ?decision.collective,
+                    predicted_speedup = decision.predicted_speedup,
+                    "Joint planner co-tuned AGO bucket"
+                );
+                self.last_joint_decision = Some(decision);
+            }
+        }
+
         info!(
             plan_id = %ago_plan.plan_id,
             bucket_size = ago_plan.buckets.bucket_size_bytes,
+            joint = self.joint_enabled,
             "Generated AGO plan"
         );
         self.generated_ago = Some(ago_plan);
@@ -448,6 +502,9 @@ mod tests {
             tac_planner: TacPlanner::new(),
             ago_planner: AgoPlanner::new(),
             fp8_planner: Fp8Planner::new(),
+            joint_planner: JointPlanner::default_model(),
+            joint_enabled: true,
+            last_joint_decision: None,
         }
     }
 
@@ -478,6 +535,69 @@ mod tests {
             timestamp_ms: 1234567890,
             hash: [0u8; 32],
         }
+    }
+
+    fn node_with_gpus(node_id: &str, n: usize) -> TopologySnapshot {
+        let gpus = (0..n)
+            .map(|i| GpuInfo {
+                index: i as u32,
+                vendor: GpuVendor::Nvidia,
+                model: "H100".to_string(),
+                memory_bytes: 80_000_000_000,
+                pcie_bus_id: format!("0000:{:02x}:00.0", i),
+                peer_connections: (0..n as u32).filter(|&j| j != i as u32).collect(),
+            })
+            .collect();
+        TopologySnapshot {
+            node_id: node_id.to_string(),
+            gpus,
+            nics: vec![],
+            numa_mapping: vec![0; n],
+            has_nvswitch: true,
+            timestamp_ms: 0,
+            hash: [0u8; 32],
+        }
+    }
+
+    /// End-to-end check of the cross-aware co-design path: submitting a
+    /// multi-node topology and replanning must produce an AGO plan whose bucket
+    /// size came from the joint planner, and disabling joint planning must
+    /// change it back to the independent planner's output (the ablation knob).
+    #[test]
+    fn joint_planner_cotunes_ago_bucket() {
+        let mut state = create_test_state(); // joint_enabled = true by default
+        for i in 0..8 {
+            let id = format!("node-{i}");
+            state
+                .submit_topology(id.clone(), node_with_gpus(&id, 8))
+                .unwrap();
+        }
+
+        state.trigger_replan().unwrap();
+        let joint_bucket = state.get_generated_ago().unwrap().buckets.bucket_size_bytes;
+        let decision = state
+            .last_joint_decision()
+            .copied()
+            .expect("joint decision recorded");
+        assert_eq!(
+            joint_bucket,
+            decision.bucket_bytes(),
+            "AGO bucket must come from the joint planner"
+        );
+        assert!(
+            decision.predicted_speedup > 1.0,
+            "joint plan should beat baseline"
+        );
+
+        // Ablation: turning joint planning off reverts to the independent bucket.
+        state.set_joint_enabled(false);
+        state.trigger_replan().unwrap();
+        let indep_bucket = state.get_generated_ago().unwrap().buckets.bucket_size_bytes;
+        assert_ne!(
+            indep_bucket, joint_bucket,
+            "disabling joint planning must change the AGO bucket"
+        );
+        assert!(state.last_joint_decision().is_some()); // last decision retained, not recomputed
     }
 
     #[test]
@@ -538,7 +658,9 @@ mod tests {
         let mut state = create_test_state();
         let topology = create_test_topology("node-0");
 
-        let version = state.submit_topology("node-0".to_string(), topology).unwrap();
+        let version = state
+            .submit_topology("node-0".to_string(), topology)
+            .unwrap();
         assert!(version > 0);
     }
 
@@ -560,7 +682,9 @@ mod tests {
         let mut state = create_test_state();
         let topology = create_test_topology("node-0");
 
-        state.submit_topology("node-0".to_string(), topology).unwrap();
+        state
+            .submit_topology("node-0".to_string(), topology)
+            .unwrap();
 
         // Trigger replan
         let result = state.trigger_replan();
@@ -606,23 +730,23 @@ mod tests {
         // Submit topology for the agent
         let topology = TopologySnapshot {
             node_id: "node-0".to_string(),
-            gpus: vec![
-                GpuInfo {
-                    index: 0,
-                    vendor: GpuVendor::Nvidia,
-                    model: "A100".to_string(),
-                    memory_bytes: 80_000_000_000,
-                    pcie_bus_id: "0000:00:00.0".to_string(),
-                    peer_connections: vec![],
-                },
-            ],
+            gpus: vec![GpuInfo {
+                index: 0,
+                vendor: GpuVendor::Nvidia,
+                model: "A100".to_string(),
+                memory_bytes: 80_000_000_000,
+                pcie_bus_id: "0000:00:00.0".to_string(),
+                peer_connections: vec![],
+            }],
             nics: vec![],
             numa_mapping: vec![0],
             has_nvswitch: false,
             timestamp_ms: 1234567890,
             hash: [0u8; 32],
         };
-        state.submit_topology("node-0".to_string(), topology).unwrap();
+        state
+            .submit_topology("node-0".to_string(), topology)
+            .unwrap();
 
         // Agent summary should show has_topology = true
         let agents = state.list_agents();

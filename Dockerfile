@@ -1,42 +1,33 @@
-# Multi-stage build for GPU-aware training coordinator and agent
-# Stage 1: Build
+# Multi-stage build for the obuka coordinator, agent, and simulator binaries.
+# Stage 1: builder
 FROM rust:1.82-bookworm AS builder
 
-# Install build dependencies
 RUN apt-get update && apt-get install -y \
-    cmake \
-    libclang-dev \
-    pkg-config \
+        cmake \
+        libclang-dev \
+        libssl-dev \
+        pkg-config \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy Cargo files first for better layer caching
+# Source first (caching via the dummy-source trick was fragile every time a
+# new crate was added; a single COPY is robust and Docker layer caching still
+# kicks in on unchanged sources).
 COPY Cargo.toml Cargo.lock ./
-COPY crates/common/Cargo.toml crates/common/
-COPY crates/protocol/Cargo.toml crates/protocol/
-COPY crates/coordinator/Cargo.toml crates/coordinator/
-COPY crates/agent/Cargo.toml crates/agent/
-
-# Create dummy source files for dependency caching
-RUN mkdir -p crates/common/src crates/protocol/src crates/coordinator/src crates/agent/src && \
-    echo "fn main() {}" > crates/coordinator/src/main.rs && \
-    echo "fn main() {}" > crates/agent/src/main.rs && \
-    echo "pub fn dummy() {}" > crates/common/src/lib.rs && \
-    echo "pub fn dummy() {}" > crates/protocol/src/lib.rs
-
-# Build dependencies only
-RUN cargo build --release 2>/dev/null || true
-
-# Copy actual source code
 COPY crates/ crates/
+COPY tests/ tests/
 
-# Touch source files to invalidate cache
-RUN touch crates/coordinator/src/main.rs crates/agent/src/main.rs \
-    crates/common/src/lib.rs crates/protocol/src/lib.rs
+# The coordinator embeds dashboard/dist/ via rust-embed at build time; ship a
+# placeholder so the build succeeds without the Vue bundle. Operators who want
+# the real dashboard rebuild this image with the bundle in place.
+RUN mkdir -p dashboard/dist && \
+    printf '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
 
-# Build actual binaries
-RUN cargo build --release --bin gpu-aware-coordinator --bin gpu-aware-agent
+RUN cargo build --release \
+        --bin gpu-aware-coordinator \
+        --bin gpu-aware-agent \
+        --bin gpu-aware-sim
 
 # Stage 2: Runtime image for coordinator
 FROM debian:bookworm-slim AS coordinator
@@ -86,3 +77,12 @@ VOLUME /var/run/gpu-aware
 
 ENTRYPOINT ["gpu-aware-agent"]
 CMD ["run"]
+
+# Stage 4: simulator (the offline analytical sweep; runs anywhere — no GPU)
+FROM debian:bookworm-slim AS sim
+
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/target/release/gpu-aware-sim /usr/local/bin/
+
+ENTRYPOINT ["gpu-aware-sim"]
+CMD ["ablation", "--nodes", "1", "--gpus-per-node", "8", "--params", "1.3e9"]

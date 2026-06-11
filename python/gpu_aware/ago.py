@@ -41,6 +41,13 @@ class AgoCommHook:
     stream while communication happens on the dedicated comm stream.
     """
 
+    # PyTorch's ``_check_comm_hook`` introspects the hook as if it were a
+    # function and accesses ``__name__`` AND ``__qualname__``. Set both as
+    # class attributes so instances inherit them — otherwise we get
+    # ``'AgoCommHook' object has no attribute '__name__'`` (then __qualname__).
+    __name__ = "AgoCommHook"
+    __qualname__ = "AgoCommHook"
+
     def __init__(
         self,
         config: AgoConfig,
@@ -52,6 +59,11 @@ class AgoCommHook:
             config: AGO configuration from the agent.
             fallback_sync: Whether to fall back to sync mode on errors.
         """
+        # PyTorch's ``_check_comm_hook`` reads ``__qualname__`` and Python's
+        # type machinery doesn't fall through to the class attribute for
+        # ``__qualname__`` on instances (unlike ``__name__``), so set it on
+        # the instance directly.
+        self.__qualname__ = type(self).__qualname__
         self._config = config
         self._fallback_sync = fallback_sync
         self._step = 0
@@ -127,7 +139,11 @@ class AgoCommHook:
     def __call__(
         self,
         state: Any,
-        bucket: Any,
+        # PyTorch DDP's ``register_comm_hook`` introspects this annotation and
+        # rejects the hook with "bucket annotation should be dist.GradBucket"
+        # unless it sees that exact type. Use a string ref so we don't have to
+        # import torch at module-load time (the SDK stays CPU-importable).
+        bucket: "torch.distributed.GradBucket",
     ) -> Any:
         """Handle gradient bucket ready event.
 
@@ -158,19 +174,18 @@ class AgoCommHook:
                 bucket_config = bc
                 break
 
-        # Check if we should use overlap strategy
-        use_overlap = (
-            bucket_config is not None
-            and self._config.enabled
-            and torch.cuda.is_available()
-        )
+        # Overlap whenever AGO is enabled and CUDA is present. (Previously this
+        # also required a matching per-bucket config entry, so an empty bucket
+        # list silently reverted every bucket to synchronous all-reduce — the
+        # bug that made AGO a no-op. `bucket_config` is now only used for stats.)
+        use_overlap = self._config.enabled and torch.cuda.is_available()
 
         if not use_overlap:
-            # Use default sync allreduce
-            return dist.all_reduce(
-                bucket.buffer(),
-                async_op=True,
-            ).get_future()
+            # Default async allreduce. The Work future's value() is a list of
+            # tensors; PyTorch's DDP comm-hook protocol expects the returned
+            # future to ultimately resolve to a single Tensor, so unwrap.
+            fut = dist.all_reduce(bucket.buffer(), async_op=True).get_future()
+            return fut.then(lambda f: f.value()[0])
 
         # Initialize streams if needed
         self._ensure_streams()
@@ -294,6 +309,19 @@ class AgoCommHook:
         self._overlap_ratio = 0.0
 
 
+def bucket_cap_mb_from_config(config: AgoConfig, default_mb: int = 25) -> int:
+    """DDP gradient-bucket cap (MB) implied by the AGO plan.
+
+    Pass this to ``DistributedDataParallel(bucket_cap_mb=...)`` so DDP's own
+    gradient bucketing matches the size the (joint) planner chose. This is the
+    primary, robust AGO lever — it ties DDP's overlap granularity directly to
+    the co-designed plan, independent of the comm-hook path.
+    """
+    buckets = getattr(config, "buckets", None) or []
+    sizes = [b.size_mb for b in buckets if getattr(b, "size_mb", 0) > 0]
+    return max(sizes) if sizes else default_mb
+
+
 def register_comm_hook(
     model: nn.Module,
     config: AgoConfig,
@@ -323,12 +351,22 @@ def register_comm_hook(
         ```
     """
     try:
+        import torch.distributed as dist
         from torch.nn.parallel import DistributedDataParallel as DDP
     except ImportError:
         raise ImportError("PyTorch is required for AGO integration")
 
     if not isinstance(model, DDP):
         raise TypeError("Model must be wrapped with DistributedDataParallel")
+
+    # PyTorch's ``register_comm_hook`` inspects both the ``bucket`` parameter
+    # annotation and the return annotation, requiring the actual classes
+    # (``dist.GradBucket`` and ``torch.futures.Future[torch.Tensor]``). With
+    # ``from __future__ import annotations`` our written annotations stay as
+    # strings at runtime, so we substitute the real types here.
+    import torch
+    AgoCommHook.__call__.__annotations__["bucket"] = dist.GradBucket
+    AgoCommHook.__call__.__annotations__["return"] = torch.futures.Future[torch.Tensor]
 
     hook = AgoCommHook(config, fallback_sync)
     model.register_comm_hook(state=None, hook=hook)

@@ -28,8 +28,7 @@ impl PubSubServer {
         socket.listen(addr)?;
 
         // Create encryption (uses api_key as shared secret)
-        let encryption = OptionalEncryption::new(api_key)
-            .map_err(|_| nng::Error::Internal)?;
+        let encryption = OptionalEncryption::new(api_key).map_err(|_| nng::Error::Internal)?;
 
         info!(
             addr = %addr,
@@ -74,11 +73,7 @@ impl PubSubServer {
     }
 
     /// Broadcast a plan update notification.
-    pub fn broadcast_plan_update(
-        &self,
-        plan_type: &str,
-        version: u64,
-    ) -> Result<(), nng::Error> {
+    pub fn broadcast_plan_update(&self, plan_type: &str, version: u64) -> Result<(), nng::Error> {
         let payload = serde_json::json!({
             "type": "plan_update",
             "plan_type": plan_type,
@@ -106,11 +101,7 @@ impl PubSubServer {
     }
 
     /// Broadcast a fallback command.
-    pub fn broadcast_fallback(
-        &self,
-        plan_type: &str,
-        reason: &str,
-    ) -> Result<(), nng::Error> {
+    pub fn broadcast_fallback(&self, plan_type: &str, reason: &str) -> Result<(), nng::Error> {
         let payload = serde_json::json!({
             "type": "fallback",
             "plan_type": plan_type,

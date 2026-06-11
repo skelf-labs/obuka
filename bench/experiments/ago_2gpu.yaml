@@ -1,0 +1,15 @@
+# 2-GPU AGO validation — does enabling AGO actually shorten step time vs
+# default DDP on real PCIe-connected hardware? Cheap (~$0.30) and exercises
+# the DistributedDataParallel + comm-hook path that the full ablation needs.
+name: ago-2gpu
+# gpt-350m has enough gradients (~1.4 GB to all-reduce per step on BF16) for
+# DDP overlap to actually show a measurable AGO effect on PCIe-connected GPUs.
+model: gpt-350m
+world_size: 2
+steps: 60
+warmup_steps: 10
+seeds: [0]
+
+arms:
+  - {name: baseline, features: []}
+  - {name: ago,      features: [ago]}

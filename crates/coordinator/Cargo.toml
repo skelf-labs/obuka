@@ -13,6 +13,7 @@ path = "src/main.rs"
 # Internal crates
 gpu-aware-common.workspace = true
 gpu-aware-protocol.workspace = true
+gpu-aware-costmodel = { path = "../costmodel" }
 
 # Async runtime
 tokio.workspace = true

@@ -7,8 +7,7 @@ use rkyv::{Archive, Deserialize, Serialize};
 use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 
 /// Request message from agent to coordinator.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AgentRequest {
     /// Register agent with coordinator.
@@ -28,8 +27,7 @@ pub enum AgentRequest {
 }
 
 /// Response message from coordinator to agent.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CoordinatorResponse {
     /// Registration acknowledged.
@@ -51,8 +49,7 @@ pub enum CoordinatorResponse {
 }
 
 /// Broadcast message from coordinator to agents (PUB/SUB).
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CoordinatorBroadcast {
     /// New plan available.
@@ -68,8 +65,7 @@ pub enum CoordinatorBroadcast {
 // === Request Types ===
 
 /// Agent registration request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RegisterRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -85,8 +81,7 @@ pub struct RegisterRequest {
 }
 
 /// Topology submission request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct SubmitTopologyRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -95,8 +90,7 @@ pub struct SubmitTopologyRequest {
 }
 
 /// Plan request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RequestPlanRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -109,8 +103,7 @@ pub struct RequestPlanRequest {
 }
 
 /// Metrics submission request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct SubmitMetricsRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -121,8 +114,7 @@ pub struct SubmitMetricsRequest {
 }
 
 /// Heartbeat request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct HeartbeatRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -135,8 +127,7 @@ pub struct HeartbeatRequest {
 }
 
 /// Start session request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct StartSessionRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -149,8 +140,7 @@ pub struct StartSessionRequest {
 }
 
 /// End session request.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct EndSessionRequest {
     /// Agent node ID.
     pub node_id: NodeId,
@@ -163,8 +153,7 @@ pub struct EndSessionRequest {
 // === Response Types ===
 
 /// Registration acknowledgment.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RegisterAckResponse {
     /// Whether registration was successful.
     pub success: bool,
@@ -179,8 +168,7 @@ pub struct RegisterAckResponse {
 }
 
 /// Topology acknowledgment.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct TopologyAckResponse {
     /// Whether topology was accepted.
     pub accepted: bool,
@@ -191,8 +179,7 @@ pub struct TopologyAckResponse {
 }
 
 /// Plan response.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PlanResponse {
     /// Plan bundles.
     pub plans: Vec<PlanBundle>,
@@ -201,8 +188,7 @@ pub struct PlanResponse {
 }
 
 /// Plan bundle containing plan data and metadata.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PlanBundle {
     /// Plan ID.
     pub plan_id: PlanId,
@@ -222,7 +208,7 @@ impl PlanBundle {
     /// Validate that the hash matches the data.
     /// Returns Ok(()) if valid, Err with message otherwise.
     pub fn validate_hash(&self) -> Result<(), String> {
-        use sha2::{Sha256, Digest};
+        use sha2::{Digest, Sha256};
 
         let mut hasher = Sha256::new();
         hasher.update(&self.data);
@@ -273,8 +259,7 @@ impl PlanBundle {
 }
 
 /// Metrics acknowledgment.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct MetricsAckResponse {
     /// Whether metrics were accepted.
     pub accepted: bool,
@@ -283,8 +268,7 @@ pub struct MetricsAckResponse {
 }
 
 /// Heartbeat acknowledgment.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct HeartbeatAckResponse {
     /// Coordinator is healthy.
     pub healthy: bool,
@@ -297,8 +281,7 @@ pub struct HeartbeatAckResponse {
 }
 
 /// Session started response.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct SessionStartedResponse {
     /// Whether session was started.
     pub success: bool,
@@ -309,8 +292,7 @@ pub struct SessionStartedResponse {
 }
 
 /// Session ended response.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct SessionEndedResponse {
     /// Whether session was cleanly ended.
     pub success: bool,
@@ -319,8 +301,7 @@ pub struct SessionEndedResponse {
 }
 
 /// Error response.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ErrorResponse {
     /// Error code.
     pub code: ErrorCode,
@@ -333,8 +314,7 @@ pub struct ErrorResponse {
 // === Broadcast Types ===
 
 /// Plan update broadcast.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PlanUpdateBroadcast {
     /// Plan type.
     pub plan_type: PlanType,
@@ -347,8 +327,7 @@ pub struct PlanUpdateBroadcast {
 }
 
 /// Policy change broadcast.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PolicyChangeBroadcast {
     /// Policy type.
     pub policy_type: String,
@@ -359,8 +338,7 @@ pub struct PolicyChangeBroadcast {
 }
 
 /// Fallback command broadcast.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct FallbackBroadcast {
     /// Plan type to fallback.
     pub plan_type: PlanType,
@@ -373,8 +351,7 @@ pub struct FallbackBroadcast {
 }
 
 /// Cluster health broadcast.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ClusterHealthBroadcast {
     /// Current leader node ID.
     pub leader_id: Option<NodeId>,
@@ -389,8 +366,7 @@ pub struct ClusterHealthBroadcast {
 // === Supporting Types ===
 
 /// Cluster information.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ClusterInfo {
     /// Coordinator node IDs.
     pub coordinators: Vec<NodeId>,
@@ -401,8 +377,7 @@ pub struct ClusterInfo {
 }
 
 /// Metrics batch.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct MetricsBatch {
     /// Timestamp of the batch.
     pub timestamp_ms: u64,
@@ -419,8 +394,7 @@ pub struct MetricsBatch {
 }
 
 /// Throughput metrics.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ThroughputMetrics {
     /// Tokens per second.
     pub tokens_per_sec: f64,
@@ -431,8 +405,7 @@ pub struct ThroughputMetrics {
 }
 
 /// TAC metrics.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct TacMetrics {
     /// Collective latency p50 in ms.
     pub collective_latency_p50_ms: f64,
@@ -443,8 +416,7 @@ pub struct TacMetrics {
 }
 
 /// AGO metrics.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct AgoMetrics {
     /// Overlap ratio (0-1).
     pub overlap_ratio: f64,
@@ -457,8 +429,7 @@ pub struct AgoMetrics {
 }
 
 /// FP8 metrics.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct Fp8Metrics {
     /// Overflow events count.
     pub overflow_events: u32,
@@ -469,8 +440,7 @@ pub struct Fp8Metrics {
 }
 
 /// Alert from coordinator.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct Alert {
     /// Alert severity.
     pub severity: AlertSeverity,
@@ -485,8 +455,18 @@ pub struct Alert {
 }
 
 /// Alert severity levels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum AlertSeverity {
     /// Informational alert.
@@ -498,8 +478,7 @@ pub enum AlertSeverity {
 }
 
 /// Calibration configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct CalibrationConfig {
     /// Number of calibration steps.
     pub steps: u64,
@@ -510,8 +489,7 @@ pub struct CalibrationConfig {
 }
 
 /// Run summary.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RunSummary {
     /// Total steps completed.
     pub total_steps: u64,
@@ -526,8 +504,7 @@ pub struct RunSummary {
 }
 
 /// Feature effectiveness gains.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct FeatureGains {
     /// TAC throughput improvement ratio.
     pub tac_gain: Option<f64>,
@@ -538,8 +515,18 @@ pub struct FeatureGains {
 }
 
 /// Error codes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     /// Unknown error.
@@ -625,7 +612,7 @@ mod tests {
                 leader_id: Some("coord-0".to_string()),
                 cluster_version: "1.0".to_string(),
             },
-            verifying_key: Some("abcd1234".repeat(8)),  // 64 hex chars = 32 bytes
+            verifying_key: Some("abcd1234".repeat(8)), // 64 hex chars = 32 bytes
         });
 
         let json = serde_json::to_string(&response).unwrap();
@@ -684,9 +671,9 @@ mod tests {
 
     #[test]
     fn test_plan_bundle_signature_verification() {
-        use gpu_aware_common::types::PlanType;
         use ed25519_dalek::{Signer, SigningKey};
-        use sha2::{Sha256, Digest};
+        use gpu_aware_common::types::PlanType;
+        use sha2::{Digest, Sha256};
 
         // Create test plan data
         let plan_data = b"test plan content for signature verification";

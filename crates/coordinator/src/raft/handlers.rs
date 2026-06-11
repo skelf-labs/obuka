@@ -2,13 +2,7 @@
 //!
 //! Provides HTTP endpoints for Raft consensus operations.
 
-use axum::{
-    extract::State,
-    http::StatusCode,
-    response::IntoResponse,
-    routing::post,
-    Json, Router,
-};
+use axum::{extract::State, http::StatusCode, response::IntoResponse, routing::post, Json, Router};
 use openraft::raft::{AppendEntriesRequest, InstallSnapshotRequest, VoteRequest};
 use openraft::Raft;
 use serde::{Deserialize, Serialize};
@@ -38,7 +32,10 @@ async fn handle_vote(
     State(state): State<Arc<RaftRpcState>>,
     Json(req): Json<VoteRequest<RaftNodeId>>,
 ) -> impl IntoResponse {
-    debug!(candidate = req.vote.leader_id().node_id, "Received vote request");
+    debug!(
+        candidate = req.vote.leader_id().node_id,
+        "Received vote request"
+    );
 
     match state.raft.vote(req).await {
         Ok(resp) => (StatusCode::OK, Json(resp)).into_response(),
@@ -136,10 +133,7 @@ async fn handle_join(
             StatusCode::TEMPORARY_REDIRECT,
             Json(JoinResponse {
                 success: false,
-                error: Some(format!(
-                    "Not leader. Redirect to {:?}",
-                    leader_addr
-                )),
+                error: Some(format!("Not leader. Redirect to {:?}", leader_addr)),
                 members: vec![],
             }),
         )
@@ -147,19 +141,25 @@ async fn handle_join(
     }
 
     // Add the learner node
-    match state.raft.add_learner(req.node_id, openraft::BasicNode::new(req.addr), true).await {
+    match state
+        .raft
+        .add_learner(req.node_id, openraft::BasicNode::new(req.addr), true)
+        .await
+    {
         Ok(_) => {
             info!(node_id = req.node_id, "Added learner node");
 
             // Promote learner to voter
             let membership = state.raft.metrics().borrow().membership_config.clone();
-            let mut new_voters: std::collections::BTreeSet<RaftNodeId> = membership
-                .membership()
-                .voter_ids()
-                .collect();
+            let mut new_voters: std::collections::BTreeSet<RaftNodeId> =
+                membership.membership().voter_ids().collect();
             new_voters.insert(req.node_id);
 
-            match state.raft.change_membership(new_voters.clone(), false).await {
+            match state
+                .raft
+                .change_membership(new_voters.clone(), false)
+                .await
+            {
                 Ok(_) => {
                     info!(node_id = req.node_id, "Promoted learner to voter");
                     (

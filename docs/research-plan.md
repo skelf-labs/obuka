@@ -1,5 +1,30 @@
 # Research & Validation Plan
 
+> **Program (2026):** obuka is being developed toward an **MLSys 2027** submission on the
+> **cross-aware co-design** of TAC + AGO + FP8 (they compose super-additively). Full plan:
+> `~/.claude/plans/binary-growing-thompson.md`.
+>
+> **Built and verified on CPU (pre-vast.ai):**
+> - `crates/costmodel` — shared analytical step-time model (6 tests; encodes the FP8↔bucket↔topology
+>   couplings; joint-vs-independent strictness asserted).
+> - `crates/sim` — sweep simulator producing the predicted ablation + scaling numbers
+>   (e.g. 64-GPU/2× oversub: singles TAC 2.77× / AGO 1.17× / FP8 1.89× → all-independent 6.26×,
+>   **all-joint 6.72×**). Projections in `../obuka-paper/results/sim-projection/`.
+> - `crates/coordinator/src/planner/joint.rs` — `JointPlanner` co-tunes the AGO bucket via the cost
+>   model; wired into `state.rs:trigger_replan`; end-to-end + ablation test in `state.rs`.
+> - Per-feature `enabled` flags in `crates/common/src/config.rs` (ablation knobs).
+> - Python SDK made functional (GPU-validation pending): FP8 now swaps `nn.Linear`→`te.Linear` + adds
+>   `fp8_autocast` (`python/gpu_aware/fp8.py`); TAC emits NCCL env via `nccl_env_from_plan`
+>   (`tac.py`); AGO no longer reverts to sync on empty buckets + `bucket_cap_mb_from_config`
+>   (`ago.py`). Pure helpers covered by `python/tests/test_phase1_helpers.py`.
+> - `bench/` — vast.ai + Hetzner harness (dry-run verified end-to-end, budget cap + reaper).
+>
+> **Remaining (needs vast.ai GPUs):** validate the simulator against real ≤8-GPU runs; measure the
+> real per-feature + joint gains; FP8 loss-curve parity. Then the scaling figures come from the
+> validated simulator. See Tiers below for lower-level validation items.
+
+---
+
 Prioritized investigations to de-risk the Rust-based control plane and the three optimization features. Focus on quick, high-impact experiments that confirm core abstractions before heavy implementation.
 
 ## Tier 0 — Immediate Prototypes (Weeks 0–2)

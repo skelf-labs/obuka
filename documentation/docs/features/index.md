@@ -1,6 +1,8 @@
 # Features
 
-The GPU-Aware Training Stack combines three complementary optimizations to maximize training efficiency:
+obuka co-tunes three knobs in distributed PyTorch training. Each is a
+single-axis optimization that is well-known in isolation; obuka's
+contribution is planning them *jointly*.
 
 <div class="grid cards" markdown>
 
@@ -8,7 +10,8 @@ The GPU-Aware Training Stack combines three complementary optimizations to maxim
 
     ---
 
-    Align communication patterns with physical network topology for 15-35% throughput gains.
+    Select the allreduce algorithm from the cluster topology + the bucket
+    size AGO ends up dispatching.
 
     [:octicons-arrow-right-24: Learn more](topology-aware-collectives.md)
 
@@ -16,7 +19,9 @@ The GPU-Aware Training Stack combines three complementary optimizations to maxim
 
     ---
 
-    Overlap communication with compute for 10-30% throughput improvement.
+    Size DDP gradient buckets so the allreduce overlaps with the backward
+    pass, aware of the collective TAC picked and FP8's byte-volume
+    reduction.
 
     [:octicons-arrow-right-24: Learn more](async-gradient-overlap.md)
 
@@ -24,20 +29,30 @@ The GPU-Aware Training Stack combines three complementary optimizations to maxim
 
     ---
 
-    Cross-vendor FP8 with automated calibration for 10-25% throughput gains.
+    `nn.Linear` → `te.Linear` with `te.fp8_autocast`, auto-gated to Ada /
+    Hopper hardware so pre-SM-8.9 silently falls back to BF16.
 
     [:octicons-arrow-right-24: Learn more](fp8-unification.md)
 
 </div>
 
-## Feature Comparison
+## What we measured per feature
 
-| Feature | Problem Solved | Throughput Gain | Complexity |
-|---------|---------------|-----------------|------------|
-| **TAC** | Cross-switch hotspots | 15-35% | Medium |
-| **AGO** | Communication blocking | 10-30% | Low |
-| **FP8** | Precision inefficiency | 10-25% | Low |
-| **Combined** | All of the above | 40-70% | Medium |
+| Feature | Setup | Measured | Run ID |
+|---|---|---:|---|
+| **FP8** alone | 1× H100 SXM, gpt-350m, 144 layers swapped | **1.16×** speedup, **−14.3%** memory | [`fp8_1xh100_v6_full`](../reference/measured-results.md) |
+| **AGO** alone | 2× RTX 3090 (PCIe), gpt-350m | within noise (cost model agreed: too small for overlap to matter) | [`ago_2gpu_rtx3090`](../reference/measured-results.md) |
+| **TAC** alone | — | no isolation measurement (we did not rent multi-node fabric) | — |
+| **All three** | 8× RTX 4090 (PCIe), gpt-350m | **2.51×** speedup, **−20%** memory | [`superadd_8x4090`](../reference/measured-results.md) |
+| **Joint vs independent** | same | noisy on shared host; see notes | same |
+
+For projections at scales we have not measured, the same cost model that
+drives the joint planner is exposed as a binary:
+
+```bash
+gpu-aware-sim ablation --nodes 8 --gpus-per-node 8 --oversub 2 --params 1.3e9
+gpu-aware-sim scaling  --max-nodes 64 --oversub 4 --params 1.3e9
+```
 
 ## Synergy
 

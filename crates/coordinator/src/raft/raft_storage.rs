@@ -21,8 +21,8 @@ use tracing::{debug, info};
 use std::collections::BTreeSet;
 
 use super::types::{
-    AgentEntry, CoordinatorRequest, CoordinatorResponse, RaftNodeId, RunEntry,
-    SnapshotData, TypeConfig,
+    AgentEntry, CoordinatorRequest, CoordinatorResponse, RaftNodeId, RunEntry, SnapshotData,
+    TypeConfig,
 };
 
 /// Tree names for Raft storage.
@@ -250,8 +250,7 @@ impl SledRaftStorage {
             EntryPayload::Normal(req) => StoredPayload::Normal(req.clone()),
             EntryPayload::Membership(m) => {
                 // Get joint config as Vec<BTreeSet<NodeId>>
-                let configs: Vec<BTreeSet<RaftNodeId>> = m
-                    .get_joint_config().to_vec();
+                let configs: Vec<BTreeSet<RaftNodeId>> = m.get_joint_config().to_vec();
                 // Get node addresses
                 let nodes: BTreeMap<RaftNodeId, String> = m
                     .nodes()
@@ -406,8 +405,7 @@ impl RaftSnapshotBuilder<TypeConfig> for Arc<SledRaftStorage> {
         let last_applied = self.last_applied.read().await;
         let last_membership = self.last_membership.read().await;
 
-        let snapshot_data =
-            serde_json::to_vec(&*state).map_err(|e| StorageIOError::write(&e))?;
+        let snapshot_data = serde_json::to_vec(&*state).map_err(|e| StorageIOError::write(&e))?;
 
         let snapshot_id = format!(
             "snapshot-{}",
@@ -445,9 +443,7 @@ impl RaftStorage<TypeConfig> for Arc<SledRaftStorage> {
             .insert(KEY_VOTE, value)
             .map_err(|e| StorageIOError::write(&e))?;
 
-        vote_tree
-            .flush()
-            .map_err(|e| StorageIOError::write(&e))?;
+        vote_tree.flush().map_err(|e| StorageIOError::write(&e))?;
 
         // Update in-memory
         *self.vote.write().await = Some(*vote);
@@ -491,9 +487,7 @@ impl RaftStorage<TypeConfig> for Arc<SledRaftStorage> {
             .db
             .open_tree(TREE_RAFT_LOG)
             .map_err(|e| StorageIOError::write(&e))?;
-        log_tree
-            .flush()
-            .map_err(|e| StorageIOError::write(&e))?;
+        log_tree.flush().map_err(|e| StorageIOError::write(&e))?;
 
         Ok(())
     }

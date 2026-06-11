@@ -44,7 +44,8 @@ impl MessagingServer {
     ) -> Result<Self, nng::Error> {
         let (shutdown_tx, _) = broadcast::channel(1);
 
-        let handler = Arc::new(MessageHandler::new(store, coordinator, node_id, api_key.clone()).await);
+        let handler =
+            Arc::new(MessageHandler::new(store, coordinator, node_id, api_key.clone()).await);
         let reqrep = ReqRepServer::new(reqrep_addr, handler, api_key.as_deref())?;
         let pubsub = PubSubServer::new(pubsub_addr, api_key.as_deref())?;
 

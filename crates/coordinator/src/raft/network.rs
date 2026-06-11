@@ -66,25 +66,17 @@ impl RaftConnection {
         let url = format!("{}/raft/{}", self.addr, endpoint);
         debug!(url = %url, "Sending Raft RPC");
 
-        let resp = self
-            .client
-            .post(&url)
-            .json(req)
-            .send()
-            .await
-            .map_err(|e| {
-                warn!(error = %e, "Raft RPC failed");
-                RPCError::Network(openraft::error::NetworkError::new(&e))
-            })?;
+        let resp = self.client.post(&url).json(req).send().await.map_err(|e| {
+            warn!(error = %e, "Raft RPC failed");
+            RPCError::Network(openraft::error::NetworkError::new(&e))
+        })?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
             warn!(status = %status, body = %body, "Raft RPC error response");
             return Err(RPCError::Network(openraft::error::NetworkError::new(
-                &std::io::Error::other(
-                    format!("HTTP {}: {}", status, body),
-                ),
+                &std::io::Error::other(format!("HTTP {}: {}", status, body)),
             )));
         }
 

@@ -5,8 +5,8 @@
 
 #![allow(dead_code)]
 
-use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use tracing::{debug, info, warn};
 
 /// FP8 plan generator.
@@ -231,11 +231,7 @@ impl Fp8Planner {
     }
 
     /// Generate an FP8 plan.
-    pub fn generate_plan(
-        &self,
-        model_layers: Option<&[String]>,
-        version: u64,
-    ) -> Fp8Plan {
+    pub fn generate_plan(&self, model_layers: Option<&[String]>, version: u64) -> Fp8Plan {
         info!(version = version, "Generating FP8 plan");
 
         // Determine format configuration
@@ -331,7 +327,10 @@ impl Fp8Planner {
     }
 
     /// Generate layer policies.
-    fn generate_layer_policies(&self, model_layers: Option<&[String]>) -> HashMap<String, LayerPolicy> {
+    fn generate_layer_policies(
+        &self,
+        model_layers: Option<&[String]>,
+    ) -> HashMap<String, LayerPolicy> {
         let mut policies = HashMap::new();
 
         // Default policy for all layers
@@ -499,9 +498,8 @@ impl Fp8Planner {
         if metrics.overflow_ratio < 0.0001 && metrics.steps_since_overflow > 1000 {
             let mut new_plan = current_plan.clone();
             new_plan.version += 1;
-            new_plan.scaling.initial_scale = (new_plan.scaling.initial_scale
-                * new_plan.scaling.scale_growth)
-                .min(1024.0); // Cap scale
+            new_plan.scaling.initial_scale =
+                (new_plan.scaling.initial_scale * new_plan.scaling.scale_growth).min(1024.0); // Cap scale
             return Some(new_plan);
         }
 

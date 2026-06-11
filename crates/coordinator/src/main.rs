@@ -146,7 +146,9 @@ async fn main() -> Result<()> {
                     // Wait for local server to start
                     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                     info!(peer = %peer_clone, "Sending delayed join request after server startup");
-                    if let Err(e) = server::join_cluster(config_clone, &peer_clone, &admin_addr_clone).await {
+                    if let Err(e) =
+                        server::join_cluster(config_clone, &peer_clone, &admin_addr_clone).await
+                    {
                         tracing::warn!(error = %e, "Join cluster returned error (may be expected)");
                     }
                 }))

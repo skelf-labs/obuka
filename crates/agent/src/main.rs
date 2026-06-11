@@ -160,16 +160,18 @@ async fn run_agent(config: Config, ipc_path: String, discover: bool) -> Result<(
 
     // Register with coordinator
     info!("Registering with coordinator");
-    coordinator_client.register(topology.clone()).await.map_err(|e| anyhow::anyhow!(e))?;
+    coordinator_client
+        .register(topology.clone())
+        .await
+        .map_err(|e| anyhow::anyhow!(e))?;
 
     // Start FFI server for Python integration
     info!(ipc_path = %ipc_path, "Starting FFI server");
     let ffi_handle = ffi::start_ffi_server(ipc_path, coordinator_client.clone());
 
     // Main loop with heartbeat failure tracking
-    let mut heartbeat_interval = tokio::time::interval(
-        std::time::Duration::from_millis(config.agent.heartbeat_ms)
-    );
+    let mut heartbeat_interval =
+        tokio::time::interval(std::time::Duration::from_millis(config.agent.heartbeat_ms));
 
     const MAX_HEARTBEAT_FAILURES: u32 = 10;
     let mut consecutive_failures: u32 = 0;
@@ -299,18 +301,26 @@ fn load_config(
 }
 
 fn gethostname() -> Option<String> {
-    std::env::var("HOSTNAME")
-        .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|s| s.trim().to_string()))
+    std::env::var("HOSTNAME").ok().or_else(|| {
+        std::fs::read_to_string("/etc/hostname")
+            .ok()
+            .map(|s| s.trim().to_string())
+    })
 }
 
 fn print_topology_table(topology: &gpu_aware_common::types::TopologySnapshot) {
     println!("Node: {}", topology.node_id);
-    println!("NVSwitch: {}", if topology.has_nvswitch { "Yes" } else { "No" });
+    println!(
+        "NVSwitch: {}",
+        if topology.has_nvswitch { "Yes" } else { "No" }
+    );
     println!();
 
     println!("GPUs:");
-    println!("{:<5} {:<10} {:<15} {:<20} {:<20}", "Idx", "Vendor", "Model", "Memory", "PCIe Bus");
+    println!(
+        "{:<5} {:<10} {:<15} {:<20} {:<20}",
+        "Idx", "Vendor", "Model", "Memory", "PCIe Bus"
+    );
     println!("{}", "-".repeat(70));
     for gpu in &topology.gpus {
         let vendor = match gpu.vendor {
@@ -329,7 +339,10 @@ fn print_topology_table(topology: &gpu_aware_common::types::TopologySnapshot) {
     if !topology.nics.is_empty() {
         println!();
         println!("NICs:");
-        println!("{:<15} {:<15} {:<10} {:<20}", "Name", "Type", "Speed", "PCIe Bus");
+        println!(
+            "{:<15} {:<15} {:<10} {:<20}",
+            "Name", "Type", "Speed", "PCIe Bus"
+        );
         println!("{}", "-".repeat(60));
         for nic in &topology.nics {
             println!(

@@ -1,8 +1,8 @@
-site_name: GPU-Aware Training Stack
-site_description: High-performance distributed training with topology-aware collectives, async gradient overlap, and unified FP8 precision
+site_name: obuka
+site_description: A control plane that co-tunes collective topology, gradient overlap, and FP8 precision for PyTorch DDP/FSDP training — drop-in, no model code changes.
 site_url: https://obuka.readthedocs.io
-repo_url: https://github.com/your-org/obuka
-repo_name: your-org/obuka
+repo_url: https://github.com/Skelf-Research/obuka
+repo_name: Skelf-Research/obuka
 
 theme:
   name: material
@@ -68,7 +68,7 @@ markdown_extensions:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/your-org/obuka
+      link: https://github.com/Skelf-Research/obuka
   version:
     provider: mike
 
@@ -79,6 +79,12 @@ nav:
     - Installation: getting-started/installation.md
     - Quickstart: getting-started/quickstart.md
     - Overview: getting-started/overview.md
+  - Adoption:
+    - adoption/index.md
+    - Where it fits: adoption/where-it-fits.md
+    - vs alternatives: adoption/comparison.md
+    - Integration checklist: adoption/integration-checklist.md
+    - Getting help: adoption/getting-help.md
   - Features:
     - features/index.md
     - Topology-Aware Collectives: features/topology-aware-collectives.md
@@ -101,5 +107,6 @@ nav:
     - CLI Reference: reference/cli.md
     - Python SDK: reference/python-sdk.md
     - Economics & ROI: reference/economics-roi.md
+    - Measured results: reference/measured-results.md
 
-copyright: Copyright &copy; 2024-2025 GPU-Aware Training Stack Contributors
+copyright: Copyright &copy; 2026 obuka contributors

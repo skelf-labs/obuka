@@ -4,7 +4,23 @@ Increase GPU utilization by overlapping gradient communication with backward com
 
 ## Overview
 
-**Goal**: 10-30% tokens/sec gains on 8-64 GPU clusters by hiding communication latency.
+**Goal**: Size DDP's gradient buckets so the allreduce overlaps the backward
+pass. The SDK passes the planned `bucket_cap_mb` to
+`DistributedDataParallel(…)` and (optionally) registers an overlap
+comm-hook.
+
+**What we measured**:
+
+- 2×RTX 3090 (PCIe), gpt-350m: baseline 1.460 s vs +AGO 1.466 s — within
+  noise. The cost model correctly predicted this null at 2-GPU scale where
+  NCCL's default already overlaps and the bucket lever has no room
+  ([`ago_2gpu_rtx3090`](../reference/measured-results.md)).
+- 8×RTX 4090 (PCIe), gpt-350m: AGO contributes to the
+  all-features-stacked 2.51× speedup, but we do not have a clean isolated
+  AGO measurement at this scale.
+- Cost-model projection: ~1.17× as a single feature on a 64-GPU
+  oversubscribed cluster; reproduce with
+  `gpu-aware-sim ablation --nodes 8 --gpus-per-node 8 --oversub 2`.
 
 ### The Problem
 

@@ -98,7 +98,8 @@ impl Config {
 
     /// Parse configuration from a TOML string.
     pub fn parse_toml(content: &str) -> Result<Self> {
-        let mut config: Config = toml::from_str(content).map_err(|e| Error::config(format!("failed to parse config: {}", e)))?;
+        let mut config: Config = toml::from_str(content)
+            .map_err(|e| Error::config(format!("failed to parse config: {}", e)))?;
         config.resolve_env_vars();
         Ok(config)
     }
@@ -110,7 +111,8 @@ impl Config {
         self.coordinator.api_key = resolve_optional_env(&self.coordinator.api_key);
         self.coordinator.tls.cert_path = resolve_optional_env(&self.coordinator.tls.cert_path);
         self.coordinator.tls.key_path = resolve_optional_env(&self.coordinator.tls.key_path);
-        self.coordinator.tls.client_ca_path = resolve_optional_env(&self.coordinator.tls.client_ca_path);
+        self.coordinator.tls.client_ca_path =
+            resolve_optional_env(&self.coordinator.tls.client_ca_path);
 
         // Resolve agent secrets
         self.agent.auth_token = resolve_optional_env(&self.agent.auth_token);
@@ -301,6 +303,10 @@ impl Default for StorageConfig {
 /// TAC (Topology-Aware Collectives) configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TacConfig {
+    /// Whether TAC is enabled (false disables it; used for ablation experiments).
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+
     /// Topology refresh interval in seconds.
     #[serde(default = "default_topology_refresh_sec")]
     pub topology_refresh_sec: u64,
@@ -325,6 +331,7 @@ pub struct TacConfig {
 impl Default for TacConfig {
     fn default() -> Self {
         Self {
+            enabled: true,
             topology_refresh_sec: default_topology_refresh_sec(),
             bandwidth_skew_pct: default_bandwidth_skew_pct(),
             fallback_mode: default_fallback_mode(),
@@ -337,6 +344,10 @@ impl Default for TacConfig {
 /// AGO (Async Gradient Overlap) configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgoConfig {
+    /// Whether AGO is enabled (false disables it; used for ablation experiments).
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+
     /// Maximum bucket size in MB.
     #[serde(default = "default_bucket_cap_mb")]
     pub bucket_cap_mb: u64,
@@ -373,6 +384,7 @@ pub struct AgoConfig {
 impl Default for AgoConfig {
     fn default() -> Self {
         Self {
+            enabled: true,
             bucket_cap_mb: default_bucket_cap_mb(),
             autotune_warmup_steps: default_autotune_warmup_steps(),
             stream_priority_rs: 0,
@@ -388,6 +400,10 @@ impl Default for AgoConfig {
 /// FP8 configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Fp8Config {
+    /// Whether FP8 is enabled (false disables it; used for ablation experiments).
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+
     /// FP8 format: E4M3 or E5M2.
     #[serde(default = "default_fp8_format")]
     pub format: String,
@@ -424,6 +440,7 @@ pub struct Fp8Config {
 impl Default for Fp8Config {
     fn default() -> Self {
         Self {
+            enabled: true,
             format: default_fp8_format(),
             calibration_steps: default_calibration_steps(),
             scale_granularity: default_scale_granularity(),
@@ -642,7 +659,10 @@ mod tests {
         "#;
 
         let config = Config::parse_toml(toml).unwrap();
-        assert_eq!(config.coordinator.api_key, Some("my-secret-key".to_string()));
+        assert_eq!(
+            config.coordinator.api_key,
+            Some("my-secret-key".to_string())
+        );
 
         std::env::remove_var("TEST_COORD_API_KEY");
     }

@@ -5,10 +5,12 @@
 //! - AGO (Async Gradient Overlap): Bucket sizing and scheduling
 //! - FP8: Precision calibration and policies
 
-pub mod tac;
 pub mod ago;
 pub mod fp8;
+pub mod joint;
+pub mod tac;
 
-pub use tac::TacPlanner;
 pub use ago::AgoPlanner;
 pub use fp8::Fp8Planner;
+pub use joint::{JointDecision, JointPlanner};
+pub use tac::TacPlanner;

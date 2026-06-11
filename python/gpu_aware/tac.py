@@ -342,6 +342,45 @@ def get_optimal_ring_order(world_size: int, local_size: int) -> list[int]:
     return ring
 
 
+def nccl_env_from_plan(config: TacConfig) -> dict[str, str]:
+    """Translate a TAC plan into NCCL environment variables.
+
+    NCCL reads these only at communicator-creation time, so the caller MUST set
+    them *before* ``init_process_group`` / the first NCCL collective:
+
+        import os
+        os.environ.update(nccl_env_from_plan(session.get_tac_config()))
+        dist.init_process_group("nccl")
+
+    This is the fix for TAC having been inert: previously the SDK created process
+    groups but never told NCCL anything, so it used its defaults. We infer
+    single-node vs multi-node-hierarchical from the plan's rings and set the
+    matching algorithm/transport hints. Pure function — no torch needed.
+    """
+    rings = getattr(config, "rings", None) or []
+    if not rings:
+        return {}
+    has_intra = any(getattr(r, "intra_node", False) for r in rings)
+    has_inter = any(not getattr(r, "intra_node", False) for r in rings)
+    multinode = has_intra and has_inter
+
+    if multinode:
+        # Hierarchical: keep bulk traffic on intra-node NVLink, use the
+        # latency-friendly double-tree across nodes, permit crossing NICs.
+        return {
+            "NCCL_ALGO": "Tree",
+            "NCCL_CROSS_NIC": "1",
+            "NCCL_NVLS_ENABLE": "1",
+            "NCCL_P2P_LEVEL": "NVL",
+        }
+    # Single node: a ring over NVLink is bandwidth-optimal.
+    return {
+        "NCCL_ALGO": "Ring",
+        "NCCL_P2P_LEVEL": "NVL",
+        "NCCL_NVLS_ENABLE": "1",
+    }
+
+
 class TacProcessGroupManager:
     """Manager for TAC-optimized process groups.
 

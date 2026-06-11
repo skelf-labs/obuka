@@ -4,7 +4,25 @@ Vendor-agnostic FP8 execution layer with automated calibration and reliable fall
 
 ## Overview
 
-**Goal**: 10-25% throughput improvement vs BF16 while keeping accuracy drift within 0.1% on long runs.
+**Goal**: Replace `nn.Linear` modules with `te.Linear` (Transformer Engine)
+and run forward / backward under `te.fp8_autocast`. Auto-gated to SM ≥ 8.9
+(Ada / Hopper) — pre-Ada hardware silently falls back to BF16 with
+`model._obuka_fp8_skip_reason` set, instead of crashing mid-step.
+
+**What we measured (1× H100 SXM, gpt-350m, NGC `pytorch:24.07-py3` image):**
+
+| Coverage | Layers swapped | Step time | Speedup | Peak mem | Run ID |
+|---|---:|---:|---:|---:|---|
+| MLP only | 72 | 176.4 ms | **1.10×** | −13.3% | [`fp8_1xh100_v5`](../reference/measured-results.md) |
+| MLP + Q/K/V projections | 144 | 149.5 ms | **1.16×** | −14.3% | [`fp8_1xh100_v6_full`](../reference/measured-results.md) |
+
+The increment from partial-coverage to full-coverage (1.10× → 1.16×)
+validates the cost model's *structural* prediction that FP8 speedup scales
+with covered fraction. The absolute multiplier sits below the model's
+theoretical 1.62× because (a) FlashAttention math (Q·K^T, softmax, A·V)
+remains BF16 even when projections are swapped, and (b) per-tensor amax
+tracking and delayed scaling add overhead. Both effects are quantified in
+[`fp8_1xh100_v6_full.json`](../reference/measured-results.md).
 
 ### The Problem
 

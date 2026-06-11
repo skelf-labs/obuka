@@ -1,0 +1,23 @@
+# Super-additivity comparison on a single 8-GPU node. The paper's central
+# claim: joint planning of (FP8, AGO bucket size, TAC collective) beats the
+# best per-axis tuning. Three arms suffice to demonstrate it:
+#   baseline          - no features (NCCL default)
+#   all-independent   - TAC picks topology from full BF16 gradient volume,
+#                       AGO picks bucket from default collective + BF16 compute,
+#                       FP8 layered on top  (production "bolt-together" baseline)
+#   all-joint         - planner co-tunes (bucket, collective) AWARE of FP8
+name: superadd-8gpu
+# gpt-350m fits in 24 GB on RTX 3090 with batch=8, seq=1024. The gradient
+# volume (~700 MB/step) is still substantial enough on PCIe-only that AGO and
+# the joint planner have headroom to act -- gpt-1.3b OOMs at AdamW+activations
+# on this card class.
+model: gpt-350m
+world_size: 8
+steps: 80
+warmup_steps: 15
+seeds: [0]
+
+arms:
+  - {name: baseline,         features: []}
+  - {name: all-independent,  features: [tac, ago, fp8], planner: independent}
+  - {name: all-joint,        features: [tac, ago, fp8], planner: joint}

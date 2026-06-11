@@ -39,6 +39,7 @@ class AgoBucketConfig:
 class AgoConfig:
     """AGO configuration for gradient overlap."""
 
+    enabled: bool = True
     buckets: list[AgoBucketConfig] = field(default_factory=list)
     version: int = 0
     stream_priority_rs: int = 0
@@ -155,6 +156,7 @@ class Session:
                 for b in response.get("buckets", [])
             ]
             self._ago_config = AgoConfig(
+                enabled=response.get("enabled", True),
                 buckets=buckets,
                 version=response.get("version", 0),
                 stream_priority_rs=response.get("stream_priority_rs", 0),

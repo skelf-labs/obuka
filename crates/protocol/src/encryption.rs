@@ -48,8 +48,7 @@ impl MessageCrypto {
     /// The shared secret is used to derive an AES-256 key using HKDF.
     pub fn new(shared_secret: &str) -> Result<Self, EncryptionError> {
         let key = Self::derive_key(shared_secret)?;
-        let cipher = Aes256Gcm::new_from_slice(&key)
-            .map_err(|_| EncryptionError::KeyDerivation)?;
+        let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| EncryptionError::KeyDerivation)?;
         Ok(Self { cipher })
     }
 
@@ -77,7 +76,8 @@ impl MessageCrypto {
         let nonce = Nonce::from_slice(&nonce_bytes);
 
         // Encrypt
-        let ciphertext = self.cipher
+        let ciphertext = self
+            .cipher
             .encrypt(nonce, plaintext)
             .map_err(|_| EncryptionError::EncryptionFailed)?;
 

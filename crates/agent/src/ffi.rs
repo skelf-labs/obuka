@@ -3,8 +3,8 @@
 //! This server listens on a Unix socket for requests from Python training jobs
 //! and forwards them to the coordinator through the agent client.
 
-use std::sync::Arc;
 use nng::{options::Options, Protocol, Socket};
+use std::sync::Arc;
 use tokio::task::JoinHandle;
 use tracing::{debug, error, info, warn};
 
@@ -26,10 +26,14 @@ pub fn start_ffi_server(ipc_path: String, client: CoordinatorClient) -> JoinHand
         };
 
         // Set socket options
-        if let Err(e) = socket.set_opt::<nng::options::RecvTimeout>(Some(std::time::Duration::from_secs(60))) {
+        if let Err(e) =
+            socket.set_opt::<nng::options::RecvTimeout>(Some(std::time::Duration::from_secs(60)))
+        {
             warn!(error = %e, "Failed to set recv timeout");
         }
-        if let Err(e) = socket.set_opt::<nng::options::SendTimeout>(Some(std::time::Duration::from_secs(5))) {
+        if let Err(e) =
+            socket.set_opt::<nng::options::SendTimeout>(Some(std::time::Duration::from_secs(5)))
+        {
             warn!(error = %e, "Failed to set send timeout");
         }
 
@@ -109,7 +113,11 @@ async fn handle_ffi_request(data: &[u8], client: &Arc<CoordinatorClient>) -> Vec
             handle_start_session(client, &run_id, &model_id).await
         }
         FfiRequest::EndSession { run_id } => handle_end_session(client, &run_id).await,
-        FfiRequest::SubmitMetrics { run_id: _, step: _, metrics: _ } => {
+        FfiRequest::SubmitMetrics {
+            run_id: _,
+            step: _,
+            metrics: _,
+        } => {
             // Metrics submission - acknowledge for now
             FfiResponse::MetricsAck
         }
@@ -132,7 +140,11 @@ async fn handle_get_plans(client: &Arc<CoordinatorClient>) -> FfiResponse {
     }
 }
 
-async fn handle_start_session(client: &Arc<CoordinatorClient>, run_id: &str, model_id: &str) -> FfiResponse {
+async fn handle_start_session(
+    client: &Arc<CoordinatorClient>,
+    run_id: &str,
+    model_id: &str,
+) -> FfiResponse {
     match client.start_session(run_id, model_id).await {
         Ok(info) => FfiResponse::SessionStarted {
             session_id: info.session_id,
@@ -199,11 +211,14 @@ async fn handle_get_fp8_policy(client: &Arc<CoordinatorClient>) -> FfiResponse {
 fn parse_tac_rings(data: &[u8]) -> Vec<TacRingConfig> {
     // Parse the TAC plan from JSON format
     if let Ok(plan) = serde_json::from_slice::<gpu_aware_protocol::plans::TacPlan>(data) {
-        plan.rings.iter().map(|ring| TacRingConfig {
-            ring_id: ring.ring_id.clone(),
-            ranks: ring.ranks.clone(),
-            intra_node: ring.intra_node,
-        }).collect()
+        plan.rings
+            .iter()
+            .map(|ring| TacRingConfig {
+                ring_id: ring.ring_id.clone(),
+                ranks: ring.ranks.clone(),
+                intra_node: ring.intra_node,
+            })
+            .collect()
     } else {
         vec![]
     }
@@ -212,27 +227,41 @@ fn parse_tac_rings(data: &[u8]) -> Vec<TacRingConfig> {
 fn parse_ago_buckets(data: &[u8]) -> Vec<AgoBucketConfig> {
     // Parse the AGO plan from JSON format
     if let Ok(plan) = serde_json::from_slice::<gpu_aware_protocol::plans::AgoPlan>(data) {
-        plan.buckets.iter().map(|bucket| AgoBucketConfig {
-            bucket_id: bucket.bucket_id,
-            parameters: bucket.parameters.clone(),
-            size_mb: bucket.size_bytes / (1024 * 1024),
-        }).collect()
+        plan.buckets
+            .iter()
+            .map(|bucket| AgoBucketConfig {
+                bucket_id: bucket.bucket_id,
+                parameters: bucket.parameters.clone(),
+                size_mb: bucket.size_bytes / (1024 * 1024),
+            })
+            .collect()
     } else {
         vec![]
     }
 }
 
 fn parse_fp8_policy(data: &[u8]) -> FfiResponse {
-    // Parse the FP8 plan from JSON format
+    // Parse the FP8 plan from JSON format. The plan always carries a format;
+    // ``layer_policies`` may be empty, which means "apply to all matching
+    // linears" (the SDK pattern is ``["*"]``). The previous logic only
+    // returned ``enabled: true`` when an explicit per-layer override existed,
+    // so the default-policy path silently disabled FP8 for the runner.
     if let Ok(plan) = serde_json::from_slice::<gpu_aware_protocol::plans::Fp8Plan>(data) {
-        let has_enabled_layers = plan.layer_policies.iter().any(|p| p.enabled);
+        let explicit = plan
+            .layer_policies
+            .iter()
+            .filter(|p| p.enabled)
+            .map(|p| p.layer_pattern.clone())
+            .collect::<Vec<_>>();
+        let layers = if explicit.is_empty() {
+            vec!["*".to_string()]
+        } else {
+            explicit
+        };
         FfiResponse::Fp8Policy {
-            enabled: has_enabled_layers,
+            enabled: true,
             format: format!("{:?}", plan.format),
-            layers: plan.layer_policies.iter()
-                .filter(|p| p.enabled)
-                .map(|p| p.layer_pattern.clone())
-                .collect(),
+            layers,
         }
     } else {
         FfiResponse::Fp8Policy {
@@ -258,15 +287,10 @@ pub enum FfiRequest {
     GetPlans,
 
     /// Start a training session.
-    StartSession {
-        run_id: String,
-        model_id: String,
-    },
+    StartSession { run_id: String, model_id: String },
 
     /// End a training session.
-    EndSession {
-        run_id: String,
-    },
+    EndSession { run_id: String },
 
     /// Submit metrics.
     SubmitMetrics {
@@ -297,9 +321,7 @@ pub enum FfiResponse {
     },
 
     /// Session started.
-    SessionStarted {
-        session_id: String,
-    },
+    SessionStarted { session_id: String },
 
     /// Session ended.
     SessionEnded,
@@ -308,14 +330,10 @@ pub enum FfiResponse {
     MetricsAck,
 
     /// TAC configuration.
-    TacConfig {
-        rings: Vec<TacRingConfig>,
-    },
+    TacConfig { rings: Vec<TacRingConfig> },
 
     /// AGO configuration.
-    AgoConfig {
-        buckets: Vec<AgoBucketConfig>,
-    },
+    AgoConfig { buckets: Vec<AgoBucketConfig> },
 
     /// FP8 policy.
     Fp8Policy {
@@ -325,9 +343,7 @@ pub enum FfiResponse {
     },
 
     /// Error response.
-    Error {
-        message: String,
-    },
+    Error { message: String },
 }
 
 /// TAC ring configuration for Python.

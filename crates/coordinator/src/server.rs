@@ -21,9 +21,7 @@ use gpu_aware_common::Config;
 use openraft::Raft;
 
 use crate::messaging::MessagingServer;
-use crate::raft::{
-    create_raft, raft_routes, RaftRpcState, StateStore, TypeConfig,
-};
+use crate::raft::{create_raft, raft_routes, RaftRpcState, StateStore, TypeConfig};
 use crate::state::{CoordinatorState, PlanSummary};
 
 /// Rate limiter for authentication attempts.
@@ -135,7 +133,8 @@ pub async fn run(
     let db_path = format!("{}/coordinator.db", data_dir);
 
     info!(path = %db_path, "Opening state store database");
-    let db = StateStore::open_db(&db_path).map_err(|e| anyhow::anyhow!("Failed to open database: {}", e))?;
+    let db = StateStore::open_db(&db_path)
+        .map_err(|e| anyhow::anyhow!("Failed to open database: {}", e))?;
 
     // Create state store (node_id as u64 for Raft compatibility)
     // Use a hash of the node_id string to generate a unique u64
@@ -147,7 +146,11 @@ pub async fn run(
         config.node_id.hash(&mut hasher);
         let hash = hasher.finish();
         // Ensure non-zero (Raft node IDs should be > 0)
-        if hash == 0 { 1 } else { hash }
+        if hash == 0 {
+            1
+        } else {
+            hash
+        }
     };
     info!(node_id = %config.node_id, raft_id = node_id_u64, "Generated Raft node ID from string");
     let store = StateStore::new(node_id_u64, db.clone());
@@ -213,7 +216,16 @@ pub async fn run(
     };
     info!(reqrep = %nng_addr, pubsub = %pubsub_addr, "Starting NNG messaging server");
 
-    let messaging = match MessagingServer::new(&nng_addr, &pubsub_addr, store, coordinator, config.node_id.clone(), config.coordinator.api_key.clone()).await {
+    let messaging = match MessagingServer::new(
+        &nng_addr,
+        &pubsub_addr,
+        store,
+        coordinator,
+        config.node_id.clone(),
+        config.coordinator.api_key.clone(),
+    )
+    .await
+    {
         Ok(server) => server,
         Err(e) => {
             error!(error = %e, "Failed to create messaging server");
@@ -231,8 +243,14 @@ pub async fn run(
     let write_routes = Router::new()
         .route("/api/v1/topology", post(submit_topology))
         .route("/api/v1/replan", post(trigger_replan))
-        .layer(middleware::from_fn_with_state(state.clone(), leader_only_middleware))
-        .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            leader_only_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth_middleware,
+        ));
 
     // Read routes (any node can serve reads)
     let read_routes = Router::new()
@@ -241,7 +259,10 @@ pub async fn run(
         .route("/api/v1/plans/tac", get(get_tac_plan))
         .route("/api/v1/plans/ago", get(get_ago_plan))
         .route("/api/v1/plans/fp8", get(get_fp8_plan))
-        .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth_middleware,
+        ));
 
     // Combine protected routes
     let protected_routes = write_routes.merge(read_routes);
@@ -267,9 +288,17 @@ pub async fn run(
 
     // Start HTTP server (with or without TLS)
     if config.coordinator.tls.enabled {
-        let cert_path = config.coordinator.tls.cert_path.as_ref()
+        let cert_path = config
+            .coordinator
+            .tls
+            .cert_path
+            .as_ref()
             .ok_or_else(|| anyhow::anyhow!("TLS enabled but cert_path not set"))?;
-        let key_path = config.coordinator.tls.key_path.as_ref()
+        let key_path = config
+            .coordinator
+            .tls
+            .key_path
+            .as_ref()
             .ok_or_else(|| anyhow::anyhow!("TLS enabled but key_path not set"))?;
 
         info!(addr = %admin_addr, cert = %cert_path, "Starting HTTPS server with TLS");
@@ -278,7 +307,8 @@ pub async fn run(
             .await
             .map_err(|e| anyhow::anyhow!("Failed to load TLS certificates: {}", e))?;
 
-        let addr: std::net::SocketAddr = admin_addr.parse()
+        let addr: std::net::SocketAddr = admin_addr
+            .parse()
             .map_err(|e| anyhow::anyhow!("Invalid address: {}", e))?;
 
         axum_server::bind_rustls(addr, rustls_config)
@@ -315,7 +345,11 @@ pub async fn join_cluster(config: Config, peer: &str, our_addr: &str) -> Result<
         let mut hasher = DefaultHasher::new();
         config.node_id.hash(&mut hasher);
         let hash = hasher.finish();
-        if hash == 0 { 1 } else { hash }
+        if hash == 0 {
+            1
+        } else {
+            hash
+        }
     };
 
     // Use the provided address
@@ -362,9 +396,7 @@ pub async fn join_cluster(config: Config, peer: &str, our_addr: &str) -> Result<
         .map_err(|e| anyhow::anyhow!("Failed to parse join response: {}", e))?;
 
     if join_response["success"].as_bool() != Some(true) {
-        let error = join_response["error"]
-            .as_str()
-            .unwrap_or("Unknown error");
+        let error = join_response["error"].as_str().unwrap_or("Unknown error");
         return Err(anyhow::anyhow!("Join failed: {}", error));
     }
 
@@ -586,7 +618,11 @@ async fn metrics(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 
     // Get accurate leader status from Raft
     let raft_metrics = state.raft.metrics().borrow().clone();
-    let is_leader = if raft_metrics.current_leader == Some(raft_metrics.id) { 1 } else { 0 };
+    let is_leader = if raft_metrics.current_leader == Some(raft_metrics.id) {
+        1
+    } else {
+        0
+    };
 
     let metrics = format!(
         r#"# HELP gpu_aware_coordinator_up Coordinator is up
@@ -795,7 +831,10 @@ async fn trigger_replan(State(state): State<Arc<AppState>>) -> impl IntoResponse
         Ok(_) => (StatusCode::OK, Json(ReplanResponse { triggered: true })),
         Err(e) => {
             warn!(error = %e, "Failed to trigger replan");
-            (StatusCode::INTERNAL_SERVER_ERROR, Json(ReplanResponse { triggered: false }))
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ReplanResponse { triggered: false }),
+            )
         }
     }
 }

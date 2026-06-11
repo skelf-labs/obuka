@@ -1,0 +1,20 @@
+# Headline ablation / super-additivity sweep on a single 8xH100 node.
+# Arms progress: baseline -> singles -> pairs -> all-independent -> all-joint.
+# The all-joint vs all-independent comparison is the paper's central claim.
+name: ablation-8xh100
+model: gpt-1.3b
+world_size: 8
+steps: 300
+warmup_steps: 30
+seeds: [0, 1, 2]
+
+arms:
+  - {name: baseline,         features: []}
+  - {name: tac,              features: [tac]}
+  - {name: ago,              features: [ago]}
+  - {name: fp8,              features: [fp8]}
+  - {name: tac+ago,          features: [tac, ago]}
+  - {name: tac+fp8,          features: [tac, fp8]}
+  - {name: ago+fp8,          features: [ago, fp8]}
+  - {name: all-independent,  features: [tac, ago, fp8], planner: independent}
+  - {name: all-joint,        features: [tac, ago, fp8], planner: joint}

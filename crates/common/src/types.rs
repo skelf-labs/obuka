@@ -20,8 +20,18 @@ pub type Version = u64;
 pub type SemanticHash = [u8; 32];
 
 /// Node role in the cluster.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeRole {
     /// Coordinator node (part of the Raft cluster).
@@ -31,8 +41,18 @@ pub enum NodeRole {
 }
 
 /// Node state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum NodeState {
     /// Node is starting up.
@@ -48,8 +68,18 @@ pub enum NodeState {
 }
 
 /// GPU vendor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum GpuVendor {
     /// NVIDIA GPUs.
@@ -63,8 +93,7 @@ pub enum GpuVendor {
 }
 
 /// GPU information.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct GpuInfo {
     /// GPU index on the node.
     pub index: u32,
@@ -81,8 +110,7 @@ pub struct GpuInfo {
 }
 
 /// Network interface information.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct NicInfo {
     /// Interface name.
     pub name: String,
@@ -97,8 +125,7 @@ pub struct NicInfo {
 }
 
 /// Node topology snapshot.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct TopologySnapshot {
     /// Node identifier.
     pub node_id: NodeId,
@@ -175,8 +202,19 @@ impl TopologySnapshot {
 }
 
 /// Plan type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum PlanType {
     /// Topology-Aware Collectives plan.
@@ -198,8 +236,18 @@ impl std::fmt::Display for PlanType {
 }
 
 /// Plan status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum PlanStatus {
     /// Plan is being generated.
@@ -215,8 +263,7 @@ pub enum PlanStatus {
 }
 
 /// Plan envelope containing metadata and signature.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PlanEnvelope {
     /// Plan identifier.
     pub plan_id: PlanId,
@@ -235,8 +282,7 @@ pub struct PlanEnvelope {
 }
 
 /// Run manifest tracking a training job.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RunManifest {
     /// Run identifier.
     pub run_id: RunId,
@@ -257,8 +303,18 @@ pub struct RunManifest {
 }
 
 /// Run state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum RunState {
     /// Run is initializing.

@@ -1,12 +1,44 @@
-# GPU-Aware Training Stack
+# obuka — GPU-Aware Training Stack
 
-A cohesive communication + precision layer that lifts large-scale training efficiency by combining topology-aware collectives, asynchronous gradient overlap, and unified FP8 execution, coordinated by a fault-tolerant Rust control plane.
+[![CI](https://github.com/Skelf-Research/obuka/actions/workflows/ci.yml/badge.svg)](https://github.com/Skelf-Research/obuka/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org/)
 
-## Why It Matters
+**obuka** is a control plane that co-tunes three knobs PyTorch DDP/FSDP users
+normally tune in isolation — collective topology, gradient overlap, and FP8
+precision — and pushes the resulting plan to a Python SDK that wraps the
+training loop. Drop-in: no model code changes, no framework migration.
 
-- **+40–70% step throughput** from synergistic comm/precision optimizations
-- **25–40% shorter wall-clock** on 7B–100B model runs
-- **30–50% cost reduction** and 20–30% lower energy spend on multi-week jobs
+## What we have measured
+
+| Setup | Arm | Step time | Throughput | Peak mem | Speedup |
+|---|---|---:|---:|---:|---:|
+| 1× H100 SXM, gpt-350m | baseline | 173.0 ms | 47\,341 tok/s | 16.88 GB | 1.00× |
+| 1× H100 SXM, gpt-350m | **+FP8 (144 layers swapped)** | 149.5 ms | 54\,794 tok/s | 14.46 GB | **1.16×, −14% memory** |
+| 8× RTX 4090 (PCIe), gpt-350m | baseline | 753.0 ms | 87\,033 tok/s | 18.04 GB | 1.00× |
+| 8× RTX 4090 (PCIe), gpt-350m | **+TAC +AGO +FP8** | 300.0 ms | 218\,427 tok/s | 14.43 GB | **2.51×, −20% memory** |
+
+Raw run JSON (with run IDs you can re-pull from object storage):
+[`obuka-paper/results/measured/`](../obuka-paper/results/measured/).
+Reproduce with `obuka-bench run bench/experiments/<file>.yaml --live …`.
+
+**At larger scale**, the cost-model shared by the joint planner and the
+`gpu-aware-sim` binary projects a 6.72× super-additive speedup on a 64-GPU /
+2× oversubscribed cluster (baseline → all-joint). We have not rented
+infrastructure of that scale; reproduce the projection with
+`gpu-aware-sim ablation --nodes 8 --oversub 2 --params 1.3e9`.
+
+## Where obuka fits commercially
+
+You're an **ML platform engineering team**, you have a PyTorch training stack
+on ≥8 GPUs (Ada / Hopper for FP8), your training jobs are
+communication-bottlenecked, and a re-tune is cheaper than swapping frameworks.
+For who this is and isn't for, vs DeepSpeed/Megatron/raw NCCL+TE, and a
+one-sprint integration checklist, see
+[Adoption →](documentation/docs/adoption/index.md). For paid help with
+multi-node fabric setup, planner tuning, or DeepSpeed/Megatron migration,
+see [Getting help](documentation/docs/adoption/getting-help.md).
 
 ## Architecture
 
@@ -31,22 +63,46 @@ A cohesive communication + precision layer that lifts large-scale training effic
 ### Prerequisites
 
 - Linux (Ubuntu 20.04+ or RHEL 8+)
-- Rust 1.70+ (for building)
-- NVIDIA GPUs with drivers 525+ (optional, for GPU discovery)
+- For building from source: Rust **stable** + `libclang-dev libssl-dev pkg-config cmake`
+- For real GPU runs: NVIDIA GPUs with drivers 525+ and CUDA 12.4+
+- For **FP8** specifically: Ada Lovelace (RTX 4090, L40, …) or Hopper (H100) GPUs — anything below SM 8.9 will be auto-detected and FP8 is skipped cleanly. See [docs/compatibility.md](docs/compatibility.md) for the full hardware/image/distributed-config matrix.
 
-### Build
+### Option A — Pre-built containers (recommended)
+
+Each tagged release publishes images to GitHub Container Registry:
 
 ```bash
-# Clone repository
-git clone https://github.com/your-org/obuka.git
+# Coordinator
+docker pull ghcr.io/skelf-research/obuka-coordinator:latest
+
+# Per-node agent
+docker pull ghcr.io/skelf-research/obuka-agent:latest
+
+# Offline sweep simulator (no GPU needed)
+docker pull ghcr.io/skelf-research/obuka-sim:latest
+```
+
+### Option B — Build from source
+
+```bash
+git clone https://github.com/Skelf-Research/obuka.git
 cd obuka
 
-# Build release binaries
-cargo build --release
+# One-time setup for the coordinator's embedded dashboard
+mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
 
-# Binaries are in target/release/
-ls target/release/gpu-aware-coordinator
-ls target/release/gpu-aware-agent
+# Build release binaries (coordinator + agent + sim, ~5 min on 8 cores)
+cargo build --release --workspace
+
+ls target/release/{gpu-aware-coordinator,gpu-aware-agent,gpu-aware-sim}
+```
+
+### Option C — Python SDK only
+
+```bash
+pip install -e python/[dev]
+# Optional: FP8 support on NVIDIA Hopper
+pip install transformer-engine
 ```
 
 ### Run Coordinator
@@ -159,6 +215,7 @@ obuka/
 ### Getting Started
 - [Overview](docs/overview.md) — Executive and technical summary
 - [System Architecture](docs/system-architecture.md) — Control plane design
+- [**Hardware & Software Compatibility**](docs/compatibility.md) — Supported GPUs, images, distributed configs, and known limitations
 
 ### Operations
 - [Deployment Guide](docs/deployment.md) — Production deployment

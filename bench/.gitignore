@@ -1,0 +1,6 @@
+config.yaml
+*.tar.gz
+results/
+__pycache__/
+*.egg-info/
+.venv/

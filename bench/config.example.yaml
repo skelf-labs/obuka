@@ -1,0 +1,6 @@
+# Optional harness config (CLI flags override these). Copy to config.yaml.
+# Credentials are NEVER put here — they come from the environment.
+budget_usd: 40.0          # hard cap on estimated sweep spend
+max_lifetime_min: 120     # per-instance kill age (reaper enforces)
+poll_interval_sec: 30     # how often the controller polls for the done sentinel
+run_prefix: obuka         # run_id prefix

@@ -11,6 +11,8 @@ members = [
     "crates/agent",
     "crates/common",
     "crates/protocol",
+    "crates/costmodel",
+    "crates/sim",
 ]
 
 [workspace.package]

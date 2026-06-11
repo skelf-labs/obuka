@@ -18,12 +18,8 @@ async fn test_agent_registers_with_coordinator() {
     let agent = common::start_agent(&coordinator.nng_addr, "agent-1").await;
 
     // Wait for agent to register
-    let registered = common::wait_for_agent(
-        &coordinator.http_addr,
-        "agent-1",
-        Duration::from_secs(5),
-    )
-    .await;
+    let registered =
+        common::wait_for_agent(&coordinator.http_addr, "agent-1", Duration::from_secs(5)).await;
 
     assert!(registered, "Agent should register with coordinator");
 
@@ -38,21 +34,21 @@ async fn test_multiple_agents_register() {
     let coordinator = common::start_coordinator().await;
 
     // Start multiple agents with staggered delays to avoid connection race
-    let agent1 = common::start_agent_with_delay(
-        &coordinator.nng_addr,
-        "agent-1",
-        Duration::from_millis(0),
-    ).await;
+    let agent1 =
+        common::start_agent_with_delay(&coordinator.nng_addr, "agent-1", Duration::from_millis(0))
+            .await;
     let agent2 = common::start_agent_with_delay(
         &coordinator.nng_addr,
         "agent-2",
         Duration::from_millis(200),
-    ).await;
+    )
+    .await;
     let agent3 = common::start_agent_with_delay(
         &coordinator.nng_addr,
         "agent-3",
         Duration::from_millis(400),
-    ).await;
+    )
+    .await;
 
     // Wait for all agents to register with longer timeout
     let timeout = Duration::from_secs(10);
@@ -67,7 +63,7 @@ async fn test_multiple_agents_register() {
     // Verify agent count via API
     let client = reqwest::Client::new();
     let response = client
-        .get(&format!("{}/api/v1/agents", coordinator.http_addr))
+        .get(format!("{}/api/v1/agents", coordinator.http_addr))
         .send()
         .await
         .expect("Failed to get agents");
@@ -92,12 +88,8 @@ async fn test_topology_triggers_plan_generation() {
     let agent = common::start_agent(&coordinator.nng_addr, "gpu-node-1").await;
 
     // Wait for agent registration
-    let registered = common::wait_for_agent(
-        &coordinator.http_addr,
-        "gpu-node-1",
-        Duration::from_secs(5),
-    )
-    .await;
+    let registered =
+        common::wait_for_agent(&coordinator.http_addr, "gpu-node-1", Duration::from_secs(5)).await;
     assert!(registered, "Agent should register");
 
     // Submit topology with 4 GPUs
@@ -114,12 +106,15 @@ async fn test_topology_triggers_plan_generation() {
     // Verify plans exist
     let client = reqwest::Client::new();
     let response = client
-        .get(&format!("{}/api/v1/plans", coordinator.http_addr))
+        .get(format!("{}/api/v1/plans", coordinator.http_addr))
         .send()
         .await
         .expect("Failed to get plans");
 
-    assert!(response.status().is_success(), "Plans endpoint should succeed");
+    assert!(
+        response.status().is_success(),
+        "Plans endpoint should succeed"
+    );
 
     // The plans endpoint returns the plan summaries directly (could be array or object)
     let body: serde_json::Value = response.json().await.expect("Failed to parse response");
@@ -138,7 +133,8 @@ async fn test_plan_versions_update_after_topology() {
     let agent = common::start_agent(&coordinator.nng_addr, "gpu-node-1").await;
 
     // Wait for registration and submit topology
-    let registered = common::wait_for_agent(&coordinator.http_addr, "gpu-node-1", Duration::from_secs(5)).await;
+    let registered =
+        common::wait_for_agent(&coordinator.http_addr, "gpu-node-1", Duration::from_secs(5)).await;
     assert!(registered, "Agent should register");
 
     let submitted = common::submit_topology(&coordinator.http_addr, "gpu-node-1", 8).await;
@@ -153,23 +149,40 @@ async fn test_plan_versions_update_after_topology() {
     // Check plan versions via status endpoint
     let client = reqwest::Client::new();
     let response = client
-        .get(&format!("{}/status", coordinator.http_addr))
+        .get(format!("{}/status", coordinator.http_addr))
         .send()
         .await
         .expect("Status request failed");
 
-    assert!(response.status().is_success(), "Status endpoint should succeed");
+    assert!(
+        response.status().is_success(),
+        "Status endpoint should succeed"
+    );
 
     let body: serde_json::Value = response.json().await.expect("Failed to parse status");
 
     // Check that plan versions are present
-    let plan_versions = body.get("plan_versions").expect("Should have plan_versions");
+    let plan_versions = body
+        .get("plan_versions")
+        .expect("Should have plan_versions");
 
-    let tac_version = plan_versions.get("tac").and_then(|v| v.as_u64()).unwrap_or(0);
-    let ago_version = plan_versions.get("ago").and_then(|v| v.as_u64()).unwrap_or(0);
-    let fp8_version = plan_versions.get("fp8").and_then(|v| v.as_u64()).unwrap_or(0);
+    let tac_version = plan_versions
+        .get("tac")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let ago_version = plan_versions
+        .get("ago")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let fp8_version = plan_versions
+        .get("fp8")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
 
-    println!("Plan versions: tac={}, ago={}, fp8={}", tac_version, ago_version, fp8_version);
+    println!(
+        "Plan versions: tac={}, ago={}, fp8={}",
+        tac_version, ago_version, fp8_version
+    );
 
     // After replan, at least one version should be non-zero
     assert!(
@@ -199,7 +212,7 @@ async fn test_coordinator_status_shows_agents() {
     // Check status endpoint
     let client = reqwest::Client::new();
     let response = client
-        .get(&format!("{}/status", coordinator.http_addr))
+        .get(format!("{}/status", coordinator.http_addr))
         .send()
         .await
         .expect("Status request failed");
@@ -227,7 +240,11 @@ async fn test_agent_creates_ipc_socket() {
     // Wait for IPC socket to be created
     let ipc_ready = common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
-    assert!(ipc_ready, "Agent should create IPC socket at {}", agent.ipc_path);
+    assert!(
+        ipc_ready,
+        "Agent should create IPC socket at {}",
+        agent.ipc_path
+    );
 
     agent.shutdown().await;
     coordinator.shutdown().await;

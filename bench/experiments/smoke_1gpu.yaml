@@ -1,0 +1,12 @@
+# Smoke test: one cheap 1-GPU box, the baseline arm only, ~50 steps.
+# Purpose: verify package -> upload -> provision -> bootstrap -> run -> collect
+# -> teardown end-to-end before spending on the full ablation matrix.
+name: smoke-1gpu
+model: gpt-tiny
+world_size: 1
+steps: 50
+warmup_steps: 5
+seeds: [0]
+
+arms:
+  - {name: baseline, features: []}

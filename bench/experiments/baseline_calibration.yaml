@@ -1,0 +1,13 @@
+# Baseline-only single-GPU run. Used to anchor the cost-model calibration
+# table across multiple GPU classes (1xA100, 1xRTX 4090, 1xRTX A6000, etc).
+# Per-tier baseline = step_time + tokens/s + peak memory for the same gpt-350m
+# workload, so the only variable is hardware.
+name: baseline-calibration
+model: gpt-350m
+world_size: 1
+steps: 80
+warmup_steps: 10
+seeds: [0]
+
+arms:
+  - {name: baseline, features: []}

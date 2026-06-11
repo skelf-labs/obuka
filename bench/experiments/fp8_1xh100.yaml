@@ -1,0 +1,16 @@
+# Simulator-vs-real validation on a single H100 SXM.
+# The cost model predicts:
+#   baseline: ~17.4 ms/step  (compute-only; no comm on 1 GPU)
+#   +fp8:     ~10.7 ms/step  (FP8 GEMM speedup, ~1.62x)
+# If real measurements match these, the cost model is trustworthy for the
+# multi-feature ablation predictions (super-additivity etc.).
+name: fp8-1xh100
+model: gpt-350m
+world_size: 1
+steps: 100
+warmup_steps: 10
+seeds: [0]
+
+arms:
+  - {name: baseline, features: []}
+  - {name: fp8,      features: [fp8]}

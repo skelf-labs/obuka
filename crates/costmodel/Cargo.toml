@@ -1,0 +1,11 @@
+[package]
+name = "gpu-aware-costmodel"
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+description = "Shared analytical step-time cost model for the obuka joint planner and simulator"
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]

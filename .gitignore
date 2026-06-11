@@ -61,6 +61,7 @@ wheels/
 .ruff_cache/
 venv/
 .venv/
+.venv-bench/
 ENV/
 
 # Node.js (dashboard)

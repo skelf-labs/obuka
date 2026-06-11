@@ -26,12 +26,8 @@ async fn test_full_training_session_flow() {
     let agent = common::start_agent(&coordinator.nng_addr, "gpu-node-1").await;
 
     // 3. Wait for agent registration
-    let registered = common::wait_for_agent(
-        &coordinator.http_addr,
-        "gpu-node-1",
-        Duration::from_secs(5),
-    )
-    .await;
+    let registered =
+        common::wait_for_agent(&coordinator.http_addr, "gpu-node-1", Duration::from_secs(5)).await;
     assert!(registered, "Agent should register with coordinator");
 
     // 4. Submit topology to trigger plan generation
@@ -247,7 +243,12 @@ async fn test_plan_refresh_during_session() {
     let agent = common::start_agent(&coordinator.nng_addr, "refresh-test-node").await;
 
     // Setup
-    common::wait_for_agent(&coordinator.http_addr, "refresh-test-node", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "refresh-test-node",
+        Duration::from_secs(5),
+    )
+    .await;
     common::submit_topology(&coordinator.http_addr, "refresh-test-node", 4).await;
     common::trigger_replan(&coordinator.http_addr).await;
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -313,7 +314,12 @@ async fn test_continuous_metrics_submission() {
     let agent = common::start_agent(&coordinator.nng_addr, "metrics-node").await;
 
     // Setup
-    common::wait_for_agent(&coordinator.http_addr, "metrics-node", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "metrics-node",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     let ipc_client = TestIpcClient::connect(&agent.ipc_path).expect("Failed to connect");
@@ -365,7 +371,7 @@ async fn test_cluster_status_accuracy() {
     // Check initial status (no agents)
     let client = reqwest::Client::new();
     let response = client
-        .get(&format!("{}/status", coordinator.http_addr))
+        .get(format!("{}/status", coordinator.http_addr))
         .send()
         .await
         .expect("Status request failed");
@@ -380,12 +386,22 @@ async fn test_cluster_status_accuracy() {
     let agent1 = common::start_agent(&coordinator.nng_addr, "status-node-1").await;
     let agent2 = common::start_agent(&coordinator.nng_addr, "status-node-2").await;
 
-    common::wait_for_agent(&coordinator.http_addr, "status-node-1", Duration::from_secs(5)).await;
-    common::wait_for_agent(&coordinator.http_addr, "status-node-2", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "status-node-1",
+        Duration::from_secs(5),
+    )
+    .await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "status-node-2",
+        Duration::from_secs(5),
+    )
+    .await;
 
     // Check updated status
     let response = client
-        .get(&format!("{}/status", coordinator.http_addr))
+        .get(format!("{}/status", coordinator.http_addr))
         .send()
         .await
         .expect("Status request failed");

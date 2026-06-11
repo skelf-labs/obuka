@@ -16,7 +16,12 @@ async fn test_ffi_get_plans() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-plans-agent").await;
 
     // Wait for agent to be ready
-    common::wait_for_agent(&coordinator.http_addr, "ffi-plans-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-plans-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Submit topology and trigger replan
@@ -64,7 +69,12 @@ async fn test_ffi_start_session() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-session-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-session-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-session-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Connect to FFI server
@@ -102,7 +112,12 @@ async fn test_ffi_end_session() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-end-session-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-end-session-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-end-session-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Connect to FFI server
@@ -144,7 +159,12 @@ async fn test_ffi_get_tac_config() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-tac-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-tac-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-tac-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Submit topology and trigger replan
@@ -184,7 +204,12 @@ async fn test_ffi_get_ago_config() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-ago-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-ago-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-ago-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Submit topology and trigger replan
@@ -223,7 +248,12 @@ async fn test_ffi_get_fp8_policy() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-fp8-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-fp8-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-fp8-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Submit topology and trigger replan
@@ -271,7 +301,12 @@ async fn test_ffi_submit_metrics() {
     let agent = common::start_agent(&coordinator.nng_addr, "ffi-metrics-agent").await;
 
     // Wait for setup
-    common::wait_for_agent(&coordinator.http_addr, "ffi-metrics-agent", Duration::from_secs(5)).await;
+    common::wait_for_agent(
+        &coordinator.http_addr,
+        "ffi-metrics-agent",
+        Duration::from_secs(5),
+    )
+    .await;
     common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await;
 
     // Connect to FFI server

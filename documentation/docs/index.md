@@ -1,117 +1,143 @@
-# GPU-Aware Training Stack
+# obuka
 
-A cohesive communication + precision layer that lifts large-scale training efficiency by combining topology-aware collectives, asynchronous gradient overlap, and unified FP8 execution, coordinated by a fault-tolerant Rust control plane.
+A control plane that co-tunes three knobs PyTorch DDP/FSDP users normally
+tune in isolation — collective topology, gradient overlap, and FP8
+precision — and pushes the resulting plan to a Python SDK that wraps the
+training loop. Drop-in: no model code changes, no framework migration.
 
 <div class="grid cards" markdown>
 
--   :material-clock-fast:{ .lg .middle } __Get Started in Minutes__
+-   :material-clock-fast:{ .lg .middle } __Get started in minutes__
 
     ---
 
-    Install the coordinator and agent, connect your training cluster, and start optimizing in under 5 minutes.
+    Install the coordinator + agent, wire the SDK into your training loop,
+    and run a smoke test on one GPU. ~5 minutes if you use the pre-built
+    container.
 
-    [:octicons-arrow-right-24: Getting Started](getting-started/quickstart.md)
+    [:octicons-arrow-right-24: Quickstart](getting-started/quickstart.md)
 
--   :material-chart-line:{ .lg .middle } __Proven Performance__
+-   :material-chart-line:{ .lg .middle } __Real numbers__
 
     ---
 
-    Achieve **40-70% throughput gains**, **25-40% faster training**, and **30-50% cost reduction** on 7B-100B parameter models.
+    **1.16×** measured FP8 speedup on 1×H100 SXM. **2.51×** total speedup on
+    8×RTX 4090 with TAC + AGO + FP8 enabled. **−14 to −20%** peak memory.
+    Run IDs and JSON archives in
+    [Measured results](reference/measured-results.md).
 
     [:octicons-arrow-right-24: Features](features/index.md)
 
--   :material-shield-check:{ .lg .middle } __Production Ready__
+-   :material-target:{ .lg .middle } __Does it fit your stack?__
 
     ---
 
-    Built-in TLS, mTLS authentication, Raft consensus for high availability, and comprehensive monitoring.
+    You're running PyTorch DDP/FSDP on ≥ 8 GPUs and want to keep your
+    framework. See the adoption checklist before committing engineering
+    time.
+
+    [:octicons-arrow-right-24: Adoption](adoption/index.md)
+
+-   :material-shield-check:{ .lg .middle } __Production posture__
+
+    ---
+
+    Raft-backed coordinator with sled persistence, Ed25519-signed plans,
+    NNG IPC, Prometheus metrics, label-filtered teardown in the bench
+    harness. Container images on GHCR.
 
     [:octicons-arrow-right-24: Operations](operations/deployment.md)
 
--   :material-api:{ .lg .middle } __Developer Friendly__
-
-    ---
-
-    Clean APIs, Python SDK, comprehensive tests, and detailed documentation for easy integration.
-
-    [:octicons-arrow-right-24: Development](development/api-reference.md)
-
 </div>
 
-## Why GPU-Aware Training Stack?
+## Why obuka?
 
-Training large models is expensive. GPU utilization on typical distributed training jobs hovers around **30-50%** due to:
+PyTorch DDP, FSDP, and Transformer Engine all expose knobs that affect each
+other: bucket size depends on the collective algorithm, the optimal
+collective depends on per-message size, FP8 changes the compute-vs-comm
+ratio. Production stacks tune each in isolation because the *abstractions* are
+separated, not because the axes are. obuka's joint planner co-optimises
+`(bucket_size, collective, fp8_placement)` against a shared cost model and
+distributes signed plans to per-node agents. The Python SDK applies the plan
+via standard hooks (`register_comm_hook`, `DDP(bucket_cap_mb=…)`,
+`te.fp8_autocast`).
 
-- **Communication bottlenecks**: All-reduce operations block compute
-- **Topology mismatches**: Communication patterns ignore physical network structure
-- **Precision inefficiencies**: FP8 support varies across vendors with no unified approach
+A single cost model serves both the planner and an offline simulator
+(`gpu-aware-sim`), so the planner's choice for your cluster is the same
+choice the simulator predicts. You can re-run the simulator on the same
+cluster spec to audit any number we report.
 
-The GPU-Aware Training Stack solves these problems with three complementary optimizations:
+## What obuka co-tunes
 
-| Component | Problem Solved | Typical Gain |
-|-----------|---------------|--------------|
-| **TAC** (Topology-Aware Collectives) | Cross-switch hotspots | 15-25% throughput |
-| **AGO** (Async Gradient Overlap) | Communication blocking | 20-35% throughput |
-| **FP8** (Unified Precision) | Vendor fragmentation | 10-20% throughput |
+| Knob | Lives where today | obuka co-tunes against |
+|---|---|---|
+| Collective algorithm (`NCCL_ALGO`, ring/hierarchical/tree) | Cluster operator picks per deployment | gradient volume + topology + bucket size + FP8 |
+| `bucket_cap_mb` (DDP) / `forward_prefetch` (FSDP) | Tuning notebook, set once per model | collective choice + FP8 byte-volume |
+| FP8 precision (`te.fp8_autocast`) | Per-model toggle | bucket + collective re-tuning to match new compute/comm ratio |
 
-## Architecture Overview
+## Architecture
 
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Coordinator   │────▶│     Agent       │────▶│  Python Job     │
-│  (1 per cluster)│     │  (1 per node)   │     │(training process)│
+│   Coordinator   │────▶│     Agent       │────▶│  Python SDK     │
+│  (Raft, sled,   │     │  (1 per node,   │     │  (DDP hooks,    │
+│   HTTP + NNG)   │     │   discovery)    │     │   te.Linear)    │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
-        │                       │                       │
-        ▼                       ▼                       ▼
-   HTTP API              NNG (encrypted)           IPC Socket
-   Port 8080             Port 9000                /tmp/gpu-aware.ipc
+        :8080                   :9000               IPC socket
 ```
 
-- **Coordinator**: Central control plane with Raft consensus, plan generation, and HTTP API
-- **Agent**: Per-node daemon that discovers GPUs, communicates with coordinator, exposes IPC
-- **Python SDK**: Training framework integration via IPC socket
+- **Coordinator** discovers topology from agent heartbeats, runs the joint
+  planner, signs each plan, and exposes a versioned HTTP API.
+- **Agent** runs one per node, discovers local GPUs and NICs from
+  `/proc` + `/sys`, forwards plans to the SDK via NNG IPC.
+- **Python SDK** sets NCCL env from the TAC plan *before*
+  `init_process_group`, passes `bucket_cap_mb` to DDP from the AGO plan,
+  and swaps `nn.Linear` → `te.Linear` from the FP8 plan.
 
-## Quick Install
+## Quick install
 
-=== "Build from Source"
-
-    ```bash
-    git clone https://github.com/your-org/obuka.git
-    cd obuka
-    cargo build --release
-    ```
-
-=== "Docker"
+=== "Pre-built containers"
 
     ```bash
-    docker pull ghcr.io/your-org/gpu-aware-coordinator:latest
-    docker pull ghcr.io/your-org/gpu-aware-agent:latest
+    docker pull ghcr.io/skelf-research/obuka-coordinator:latest
+    docker pull ghcr.io/skelf-research/obuka-agent:latest
+    docker pull ghcr.io/skelf-research/obuka-sim:latest   # offline simulator, no GPU
     ```
 
-=== "Kubernetes"
+=== "Build from source"
 
     ```bash
-    kubectl apply -f https://raw.githubusercontent.com/your-org/obuka/main/deploy/kubernetes/
+    git clone https://github.com/Skelf-Research/obuka.git && cd obuka
+    sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
+    mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
+    cargo build --release --workspace
     ```
 
-## Next Steps
+=== "Python SDK only"
+
+    ```bash
+    pip install -e python/        # the SDK
+    pip install transformer-engine # optional, for FP8 on Ada/Hopper
+    ```
+
+## Next steps
 
 <div class="grid cards" markdown>
 
--   [:material-rocket-launch: **Quickstart Guide**](getting-started/quickstart.md)
+-   [:material-rocket-launch: **Quickstart**](getting-started/quickstart.md)
 
-    Set up your first cluster in 5 minutes
+    Your first end-to-end run
 
--   [:material-cog: **Configuration Reference**](operations/configuration.md)
+-   [:material-clipboard-check: **Adoption checklist**](adoption/integration-checklist.md)
 
-    Customize every aspect of the stack
+    One-sprint integration plan
 
--   [:material-book-open: **API Reference**](development/api-reference.md)
+-   [:material-scale-balance: **vs DeepSpeed / Megatron / raw NCCL**](adoption/comparison.md)
 
-    Integrate with the HTTP and NNG APIs
+    Where obuka adds something they don't
 
--   [:material-help-circle: **Troubleshooting**](operations/troubleshooting.md)
+-   [:material-database: **Measured results**](reference/measured-results.md)
 
-    Common issues and solutions
+    Every number on this site traces here
 
 </div>

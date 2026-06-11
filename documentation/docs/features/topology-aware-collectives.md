@@ -4,7 +4,17 @@ Exploit real cluster topology (NVLink/NVSwitch, PCIe root complexes, InfiniBand 
 
 ## Overview
 
-**Goal**: 15-35% throughput gains on 32+ GPU jobs by aligning communication patterns with physical network topology.
+**Goal**: Pick the allreduce algorithm (flat ring / hierarchical / tree)
+that matches the cluster's physical fabric *and* the per-bucket message
+size AGO ends up dispatching.
+
+**What we measured**: TAC is single-axis on a one-node 8-GPU box (one ring,
+no hierarchy), so we have no isolated TAC measurement. On multi-node /
+oversubscribed fabrics the cost model predicts ~2.77× as a single feature
+on a 64-GPU / 2× oversubscribed cluster — reproduce with
+`gpu-aware-sim ablation --nodes 8 --gpus-per-node 8 --oversub 2`. See
+[Measured results](../reference/measured-results.md) for the per-tier
+calibration anchoring the cost model.
 
 ### The Problem
 

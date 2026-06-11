@@ -1,266 +1,192 @@
 # Economics & ROI
 
-Cost analysis and ROI projections for the GPU-Aware Training Stack.
+How to model the cost impact of obuka on your own cluster — starting from
+our measured floor, not an aspirational ceiling.
 
-## Executive Summary
+The honest framing: we have **one strong measured anchor** (2.51× speedup
+on 8× RTX 4090 with all features stacked, see
+[`superadd_8x4090`](measured-results.md)), one strong **per-feature** anchor
+(1.16× FP8 on 1× H100, see [`fp8_1xh100_v6_full`](measured-results.md)),
+and a cost model calibrated against five hardware tiers
+([`calibration_baseline`](measured-results.md)). Everything else on this page
+is your input — your hardware, your model, your multiplier expectation. We
+give you the formula, not a number.
 
-The GPU-Aware Training Stack delivers significant cost savings through efficiency improvements:
+## How to use this page
 
-| Metric | Improvement | Impact |
-|--------|-------------|--------|
-| Step throughput | +40-70% | More training per hour |
-| Wall-clock time | -25-40% | Faster experiments |
-| Training cost | -30-50% | Direct cost reduction |
-| Energy | -20-30% | Lower operational costs |
+1. Use the **sensitivity table** below to find the multiplier band your
+   workload is likely to land in. The bands are stratified by what we
+   measured *or* projected at that point.
+2. Plug that multiplier into the **ROI formula**.
+3. Cross-check the projection by running `gpu-aware-sim scaling` with your
+   cluster parameters.
+4. **Then** measure on your real hardware before committing. See
+   [Integration checklist](../adoption/integration-checklist.md).
 
-## ROI Calculator
+## Sensitivity table — what multiplier should you assume?
 
-### Input Parameters
+| Expected step-throughput multiplier | When it applies | Source |
+|---:|---|---|
+| **1.10×** | Single Ada/Hopper GPU, FP8 alone, MLP-only swap | Measured ([`fp8_1xh100_v5`](measured-results.md), 72 layers) |
+| **1.16×** | Single H100, FP8 alone, MLP + Q/K/V swap | Measured ([`fp8_1xh100_v6_full`](measured-results.md), 144 layers) |
+| **~1.00×** (no gain) | 2-GPU PCIe, AGO alone, small model | Measured ([`ago_2gpu_rtx3090`](measured-results.md)) |
+| **1.30×–1.60×** | 8 GPUs single node, comm-bottlenecked workload, one or two features | Cost-model projection — `gpu-aware-sim ablation --nodes 1 --gpus-per-node 8` |
+| **2.00×** | 8 GPUs single node, fully co-tuned, comm-bound | Halfway between the 8×4090 measurement and projection — use only as a conservative "between anchors" estimate |
+| **2.51×** | 8× RTX 4090 PCIe, all features stacked, gpt-350m-shape | Measured ([`superadd_8x4090`](measured-results.md)) |
+| **3.0×–4.0×** | 16–32 GPUs multi-node, comm-bound, well-calibrated TAC + AGO + FP8 | Cost-model projection — `gpu-aware-sim ablation --nodes 4 --gpus-per-node 8 --oversub 2` |
+| **6×+** | 64-GPU oversubscribed cluster, simulator-only | Cost-model projection — `gpu-aware-sim scaling --max-nodes 8 --oversub 4`. **Not measured.** Treat as upper bound, not a budget line. |
+
+**Rule of thumb**: if you have not run the binary yourself yet, model
+**1.30×**. That's the smallest multiplier that meaningfully changes a budget
+conversation and is below the floor of what we have measured at 8-GPU
+scale.
+
+## ROI formula
+
+Given a multiplier `M` (from the table above):
+
+```
+time_reduction      = 1 - (1 / M)
+new_monthly_cost    = baseline_monthly_cost × (1 - time_reduction)
+monthly_savings     = baseline_monthly_cost - new_monthly_cost
+annual_savings      = monthly_savings × 12
+payback_months      = engineering_setup_cost / monthly_savings
+```
+
+That's it. No second multiplier for "utilization", no separate
+"energy" or "reserved" multipliers — each of those is a layer of optionality
+that compounds *after* you have actually measured the throughput speedup.
+Stacking them up front is how people get to numbers their CFO won't believe.
+
+## Worked example
+
+Inputs (you fill these in):
 
 ```python
-# Your cluster configuration
-gpus = 64                      # Number of GPUs
-gpu_hourly_cost = 3.0          # $/hour per GPU (cloud pricing)
-training_hours_per_month = 720 # Total GPU-hours
-baseline_utilization = 0.4     # Current GPU utilization
-
-# Expected improvements (conservative)
-throughput_improvement = 0.5   # 50% improvement
-utilization_improvement = 0.3  # 30% better utilization
+gpus                       = 64
+gpu_hourly_cost            = 3.00   # USD, your negotiated rate
+gpu_hours_per_month        = 720    # full-utilisation upper bound
+M                          = 1.30   # conservative; you have not measured yet
+engineering_setup_weeks    = 2      # one ML platform eng, two weeks
+engineering_weekly_cost    = 8000   # fully-loaded
 ```
 
-### Calculation
+Apply the formula:
 
 ```python
-# Monthly baseline cost
-baseline_cost = gpus * gpu_hourly_cost * training_hours_per_month
-# = 64 * 3.0 * 720 = $138,240/month
-
-# Effective improvement
-# With 50% throughput improvement, same work takes 33% less time
-time_reduction = 1 - (1 / (1 + throughput_improvement))
-# = 1 - (1 / 1.5) = 0.33 (33%)
-
-# New monthly cost
-new_cost = baseline_cost * (1 - time_reduction)
-# = $138,240 * 0.67 = $92,620/month
-
-# Monthly savings
-monthly_savings = baseline_cost - new_cost
-# = $45,620/month
-
-# Annual savings
-annual_savings = monthly_savings * 12
-# = $547,440/year
+baseline_monthly_cost = 64 * 3.00 * 720          # = $138,240
+time_reduction        = 1 - (1 / 1.30)           # = 0.2308
+new_monthly_cost      = 138240 * (1 - 0.2308)    # = $106,338
+monthly_savings       = 138240 - 106338          # = $31,902
+annual_savings        = 31902 * 12               # = $382,824
+engineering_setup     = 2 * 8000                 # = $16,000
+payback_months        = 16000 / 31902            # = 0.50 months
 ```
 
-## Cost Model
+To reproduce the projected M for this configuration:
 
-### GPU Time Breakdown
-
-Without optimization:
-
-```
-┌────────────────────────────────────────────────┐
-│               GPU Time Usage                    │
-├────────────────────────────────────────────────┤
-│ ████████░░░░░░░░░░░░░░░░  Compute    (35%)    │
-│ ██████████████░░░░░░░░░░  Comm Wait  (55%)    │
-│ ████░░░░░░░░░░░░░░░░░░░░  Memory I/O (10%)    │
-└────────────────────────────────────────────────┘
-                     Utilization: ~35%
+```bash
+gpu-aware-sim scaling \
+  --max-nodes 8 \
+  --gpus-per-node 8 \
+  --oversub 2 \
+  --params 1.3e9
 ```
 
-With GPU-Aware Stack:
+If the simulator's projected multiplier is much higher than 1.30×, that's
+your upside; **do not budget against it until you have measured.**
 
-```
-┌────────────────────────────────────────────────┐
-│               GPU Time Usage                    │
-├────────────────────────────────────────────────┤
-│ ██████████████████████░░  Compute    (65%)    │
-│ ██████████░░░░░░░░░░░░░░  Comm Wait  (25%)    │
-│ ████░░░░░░░░░░░░░░░░░░░░  Memory I/O (10%)    │
-└────────────────────────────────────────────────┘
-                     Utilization: ~65%
-```
+## What you should NOT model
 
-### Component Contribution
+A list of failure modes we have seen people walk into when sizing this:
 
-| Component | Throughput Gain | How |
-|-----------|-----------------|-----|
-| TAC | 15-25% | Reduced communication latency |
-| AGO | 15-30% | Communication/compute overlap |
-| FP8 | 10-20% | Faster compute, less memory |
-| **Combined** | **40-70%** | Synergistic effects |
+- **Stacking the multiplier with a utilization improvement.** Throughput
+  improvement and utilization improvement are not independent — most of
+  obuka's speedup *comes from* better utilization. You already counted it
+  in `M`. Counting it again gets you a number that won't materialize.
 
-## Scenarios
+- **Assuming the multiplier holds across model sizes.** Our 2.51× is on
+  gpt-350m on 8× RTX 4090 with PCIe. Smaller models will be more
+  comm-bound (good for obuka but with diminishing absolute throughput);
+  much larger models with better intrinsic compute-to-comm ratios may
+  see less.
 
-### Small Cluster (8-32 GPUs)
+- **Assuming linear scaling to 1000-GPU clusters.** The simulator's
+  ceiling projections (6×+) come from extrapolation. They are useful for
+  *ordering* options, not for sizing a contract.
 
-| Parameter | Value |
-|-----------|-------|
-| GPUs | 16 |
-| Monthly GPU-hours | 11,520 |
-| Baseline cost | $34,560/month |
-| Throughput gain | 40% |
-| New cost | $24,685/month |
-| **Monthly savings** | **$9,875** |
-| **Annual savings** | **$118,500** |
+- **Modelling FP8 throughput gains on pre-Ada hardware.** Pre-SM-8.9
+  hardware silently falls back to BF16. FP8 contributes zero on
+  A100, V100, T4, RTX 3090, MI200, Gaudi 1.
 
-### Medium Cluster (64-256 GPUs)
+- **Ignoring re-tuning cost when the cluster changes.** If you swap
+  fabric, change GPU mix, or change model architecture, the joint
+  planner needs to rebuild profiles. Budget ~1 week of platform engineer
+  time per major cluster change.
 
-| Parameter | Value |
-|-----------|-------|
-| GPUs | 128 |
-| Monthly GPU-hours | 92,160 |
-| Baseline cost | $276,480/month |
-| Throughput gain | 55% |
-| New cost | $178,374/month |
-| **Monthly savings** | **$98,106** |
-| **Annual savings** | **$1,177,272** |
+- **Forgetting the FP8 single-GPU regime is only memory-bound speedup.**
+  Single-GPU FP8 (the 1.16× measurement) helps because the model fits in
+  fewer bytes and the per-tensor math is faster. There's no comm to
+  overlap. Don't apply that 1.16× to a 64-GPU run — at 64 GPUs the
+  *comm* improvements dominate and the FP8 contribution is a smaller
+  fraction of the total.
 
-### Large Cluster (512+ GPUs)
+- **Assuming spot/preemptible pricing on top.** Spot pricing and obuka's
+  speedup *both* compete for the same dollar — if you are already on
+  spot, you have already taken some of the savings. Model against the
+  on-demand baseline you are actually paying.
 
-| Parameter | Value |
-|-----------|-------|
-| GPUs | 512 |
-| Monthly GPU-hours | 368,640 |
-| Baseline cost | $1,105,920/month |
-| Throughput gain | 65% |
-| New cost | $670,254/month |
-| **Monthly savings** | **$435,666** |
-| **Annual savings** | **$5,227,992** |
+## Component contribution — measured floor
 
-## Cloud Provider Pricing
+| Feature | Where it helped in our measurements | What it cost |
+|---|---|---|
+| FP8 alone (1× H100) | +1.16× step throughput, −14.3% peak mem | Calibration setup, SM ≥ 8.9 requirement |
+| AGO alone (2× RTX 3090 PCIe) | within noise — too few GPUs for overlap to matter | Negligible |
+| TAC alone | not isolated — single-node 8-GPU does not exercise the multi-fabric axis | — |
+| All three (8× RTX 4090 PCIe) | +2.51× step throughput, −20% peak mem | Joint-planner warm-up window |
 
-### Reference Prices (as of 2024)
+For the per-feature breakdown of the 2.51× — i.e. how much of it was FP8 vs
+AGO vs TAC at 8 GPUs — see the cost-model attribution in `crates/costmodel`.
+We do not have clean isolation measurements at 8-GPU scale; the run-to-run
+variance on shared rented hardware exceeded the per-feature delta.
 
-| Provider | GPU | On-Demand | Spot/Preemptible |
-|----------|-----|-----------|------------------|
-| AWS | A100 40GB | $4.10/hr | $1.23/hr |
-| AWS | H100 | $5.12/hr | ~$1.54/hr |
-| GCP | A100 40GB | $3.67/hr | $1.10/hr |
-| GCP | H100 | $4.82/hr | ~$1.44/hr |
-| Azure | A100 80GB | $4.00/hr | $1.20/hr |
+## Measurement methodology — validate before scaling
 
-### Reserved Instance Savings
+Before signing a multi-month commitment based on an `M` value, do a one-week
+A/B on production hardware:
 
-| Commitment | Typical Discount |
-|------------|------------------|
-| 1-year | 30-40% |
-| 3-year | 50-60% |
+1. **Week 0**: install obuka, get the bench harness running ([D1–D2 of the
+   integration checklist](../adoption/integration-checklist.md)).
+2. **Week 1, days 1–3**: baseline measurement on your actual training run
+   without obuka. Capture tokens/sec, step time, peak memory.
+3. **Week 1, days 4–7**: enable all three features, capture the same
+   metrics.
+4. **Compute the measured M** from your numbers.
+5. **Re-run the ROI formula with measured M.**
 
-**Combined with GPU-Aware Stack:**
-- Reserved (40% off) + GPU-Aware (50% throughput) = ~70% effective savings
+If measured-M is < 1.10×, it's not worth deploying obuka on that
+workload + cluster combination — go re-read
+[Where it fits](../adoption/where-it-fits.md). If it's > 1.30×, you have
+a real budget delta worth scaling.
 
-## Energy Analysis
+## Coordinator overhead
 
-### Power Consumption
-
-| Phase | Power Draw | % of Time |
-|-------|------------|-----------|
-| Full compute | 400W | 35% (baseline) → 65% (optimized) |
-| Idle (comm wait) | 150W | 55% (baseline) → 25% (optimized) |
-| Memory I/O | 300W | 10% |
-
-### Monthly Energy (64 GPUs)
-
-**Baseline:**
-```
-Compute: 400W × 0.35 × 64 × 720h = 6,451 kWh
-Idle:    150W × 0.55 × 64 × 720h = 3,801 kWh
-Memory:  300W × 0.10 × 64 × 720h = 1,382 kWh
-Total:   11,634 kWh/month
-Cost:    11,634 × $0.10 = $1,163/month
-```
-
-**With GPU-Aware Stack (33% less time):**
-```
-Total:   7,795 kWh/month
-Cost:    $779/month
-Savings: $384/month ($4,608/year)
-```
-
-## Implementation Cost
-
-### One-Time Costs
+What obuka *costs* to run, in dollars-per-month terms:
 
 | Item | Cost |
-|------|------|
-| Engineering time (setup) | 2-4 weeks |
-| Validation testing | 1-2 weeks |
-| Integration testing | 1 week |
-| **Total** | **4-7 weeks** |
+|---|---|
+| Coordinator instance (1× small cloud VM) | ~$50–100/month |
+| Agent processes (sidecar on each training node) | < 1% of GPU instance cost |
+| Plan storage (sled state) | < 1 GB per cluster |
+| Operator time (steady-state) | ~2 hours/month for monitoring |
 
-### Ongoing Costs
+For HA, multiply coordinator cost by 3 (Raft 3-node), which gets you
+~$200–300/month plus a small operations overhead. Below cluster sizes
+of ~32 GPUs, the HA coordinator is the largest fixed cost.
 
-| Item | Cost |
-|------|------|
-| Coordinator compute | ~$100/month |
-| Monitoring | ~$50/month |
-| Maintenance | 2-4 hours/month |
+## Cross-references
 
-### Payback Period
-
-For a 64-GPU cluster with $45K monthly savings:
-
-```
-Setup cost: ~$50,000 (engineer time)
-Ongoing: ~$150/month
-Monthly net savings: $45,000 - $150 = $44,850
-Payback period: $50,000 / $44,850 = 1.1 months
-```
-
-## Risk Factors
-
-### Conservative Estimates
-
-The projections above use conservative estimates. Actual results may vary based on:
-
-| Factor | Impact |
-|--------|--------|
-| Workload type | ±10% |
-| Network topology | ±15% |
-| Model size | ±10% |
-| Batch size | ±5% |
-
-### Measurement Methodology
-
-To validate ROI:
-
-1. **Baseline measurement** (1 week)
-   - Tokens/second
-   - GPU utilization
-   - Step time
-
-2. **Enable GPU-Aware Stack**
-
-3. **Post-optimization measurement** (1 week)
-   - Same metrics
-   - Compare against baseline
-
-4. **Calculate actual ROI**
-   ```
-   Improvement = (New throughput - Baseline) / Baseline
-   Savings = Baseline cost × (Improvement / (1 + Improvement))
-   ```
-
-## Deployment Recommendations
-
-### Phased Rollout
-
-| Phase | Scope | Duration | Expected Gain |
-|-------|-------|----------|---------------|
-| 1 | TAC only | 1 week | 15-25% |
-| 2 | + AGO | 1 week | +15-25% |
-| 3 | + FP8 | 2 weeks | +10-15% |
-| 4 | Full optimization | Ongoing | 40-70% total |
-
-### Success Criteria
-
-| Metric | Target |
-|--------|--------|
-| Throughput improvement | > 40% |
-| Numerics parity | Loss drift < 0.1% |
-| System stability | 99.9% uptime |
-| Coordinator overhead | < 1% of GPU cost |
+- [Measured results](measured-results.md) — every JSON file referenced on this page, with links.
+- [Where it fits](../adoption/where-it-fits.md) — three workload patterns and the multiplier band each lands in.
+- [Integration checklist](../adoption/integration-checklist.md) — how to get from "interested" to "measured M" in one sprint.
+- `crates/sim` and the `gpu-aware-sim` binary — the cost model whose projections are cited above. Same source of truth as the joint planner.

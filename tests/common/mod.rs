@@ -1,12 +1,17 @@
 //! Common test utilities for integration tests.
+//!
+//! Each integration-test binary in this directory pulls this module in
+//! independently, so any helper used by only a subset shows up as dead code in
+//! the others. Silence those warnings here.
+#![allow(dead_code)]
 
+use nng::options::Options;
+use serde::{Deserialize, Serialize};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 use tokio::time::sleep;
-use nng::options::Options;
-use serde::{Deserialize, Serialize};
 
 /// Get the path to a binary in the target directory.
 fn get_bin_path(name: &str) -> PathBuf {
@@ -17,8 +22,8 @@ fn get_bin_path(name: &str) -> PathBuf {
 
     // Go from target/debug/deps/ to target/debug/
     let target_dir = current_exe
-        .parent()  // deps/
-        .and_then(|p| p.parent())  // debug/
+        .parent() // deps/
+        .and_then(|p| p.parent()) // debug/
         .expect("Failed to get target/debug dir");
 
     let path = target_dir.join(name);
@@ -29,7 +34,10 @@ fn get_bin_path(name: &str) -> PathBuf {
 
     // Fallback: try to find via CARGO_MANIFEST_DIR
     if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
-        let fallback = PathBuf::from(&manifest_dir).join("target").join("debug").join(name);
+        let fallback = PathBuf::from(&manifest_dir)
+            .join("target")
+            .join("debug")
+            .join(name);
         if fallback.exists() {
             return fallback;
         }
@@ -123,10 +131,13 @@ enabled = true
     eprintln!("Admin bind: {}, NNG bind: {}", admin_bind, nng_bind);
     let process = Command::new(&bin_path)
         .args([
-            "--config", config_path.to_str().unwrap(),
+            "--config",
+            config_path.to_str().unwrap(),
             "serve",
-            "--admin-addr", &admin_bind,
-            "--nng-addr", &nng_bind,
+            "--admin-addr",
+            &admin_bind,
+            "--nng-addr",
+            &nng_bind,
         ])
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -140,7 +151,7 @@ enabled = true
     let client = reqwest::Client::new();
     let mut http_ready = false;
     for i in 0..30 {
-        if let Ok(response) = client.get(&format!("{}/healthz", http_addr)).send().await {
+        if let Ok(response) = client.get(format!("{}/healthz", http_addr)).send().await {
             if response.status().is_success() {
                 eprintln!("Coordinator HTTP ready after {}ms", (i + 1) * 100 + 500);
                 http_ready = true;
@@ -156,7 +167,7 @@ enabled = true
     // Wait for NNG socket to be ready by checking status endpoint
     // The status endpoint returns agent info which requires NNG to be working
     for i in 0..20 {
-        if let Ok(response) = client.get(&format!("{}/status", http_addr)).send().await {
+        if let Ok(response) = client.get(format!("{}/status", http_addr)).send().await {
             if response.status().is_success() {
                 eprintln!("Coordinator NNG ready after additional {}ms", (i + 1) * 100);
                 break;
@@ -214,7 +225,11 @@ pub async fn start_agent(coordinator_addr: &str, node_id: &str) -> TestAgent {
 
 /// Start an agent for testing with an initial delay.
 /// Useful for staggered startup of multiple agents.
-pub async fn start_agent_with_delay(coordinator_addr: &str, node_id: &str, initial_delay: Duration) -> TestAgent {
+pub async fn start_agent_with_delay(
+    coordinator_addr: &str,
+    node_id: &str,
+    initial_delay: Duration,
+) -> TestAgent {
     // Apply initial delay for staggered startup
     if !initial_delay.is_zero() {
         sleep(initial_delay).await;
@@ -248,14 +263,20 @@ data_dir = "{}"
     let bin_path = get_bin_path("gpu-aware-agent");
     let ipc_path_str = ipc_path.to_string_lossy().to_string();
     eprintln!("Starting agent {} from: {:?}", node_id, bin_path);
-    eprintln!("Agent coordinator: {}, IPC: {}", coordinator_addr, ipc_path_str);
+    eprintln!(
+        "Agent coordinator: {}, IPC: {}",
+        coordinator_addr, ipc_path_str
+    );
     let process = Command::new(&bin_path)
         .args([
-            "--config", config_path.to_str().unwrap(),
+            "--config",
+            config_path.to_str().unwrap(),
             "run",
-            "--coordinator", coordinator_addr,
-            "--ipc-path", &ipc_path_str,
-            "--no-discovery",  // Skip GPU discovery in tests
+            "--coordinator",
+            coordinator_addr,
+            "--ipc-path",
+            &ipc_path_str,
+            "--no-discovery", // Skip GPU discovery in tests
         ])
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -280,9 +301,18 @@ data_dir = "{}"
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FfiRequest {
     GetPlans,
-    StartSession { run_id: String, model_id: String },
-    EndSession { run_id: String },
-    SubmitMetrics { run_id: String, step: u64, metrics: serde_json::Value },
+    StartSession {
+        run_id: String,
+        model_id: String,
+    },
+    EndSession {
+        run_id: String,
+    },
+    SubmitMetrics {
+        run_id: String,
+        step: u64,
+        metrics: serde_json::Value,
+    },
     GetTacConfig,
     GetAgoConfig,
     GetFp8Policy,
@@ -292,14 +322,30 @@ pub enum FfiRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FfiResponse {
-    Plans { tac_version: u64, ago_version: u64, fp8_version: u64 },
-    SessionStarted { session_id: String },
+    Plans {
+        tac_version: u64,
+        ago_version: u64,
+        fp8_version: u64,
+    },
+    SessionStarted {
+        session_id: String,
+    },
     SessionEnded,
     MetricsAck,
-    TacConfig { rings: Vec<TacRingConfig> },
-    AgoConfig { buckets: Vec<AgoBucketConfig> },
-    Fp8Policy { enabled: bool, format: String, layers: Vec<String> },
-    Error { message: String },
+    TacConfig {
+        rings: Vec<TacRingConfig>,
+    },
+    AgoConfig {
+        buckets: Vec<AgoBucketConfig>,
+    },
+    Fp8Policy {
+        enabled: bool,
+        format: String,
+        layers: Vec<String>,
+    },
+    Error {
+        message: String,
+    },
 }
 
 /// TAC ring configuration.
@@ -341,7 +387,10 @@ impl TestIpcClient {
         self.socket
             .send(nng::Message::from(&data[..]))
             .map_err(|e| format!("Send error: {:?}", e))?;
-        let msg = self.socket.recv().map_err(|e| format!("Recv error: {:?}", e))?;
+        let msg = self
+            .socket
+            .recv()
+            .map_err(|e| format!("Recv error: {:?}", e))?;
         serde_json::from_slice(&msg).map_err(|e| format!("Parse error: {}", e))
     }
 }
@@ -354,7 +403,11 @@ pub async fn wait_for_agent(http_addr: &str, node_id: &str, timeout: Duration) -
     let start = std::time::Instant::now();
 
     while start.elapsed() < timeout {
-        if let Ok(response) = client.get(&format!("{}/api/v1/agents", http_addr)).send().await {
+        if let Ok(response) = client
+            .get(format!("{}/api/v1/agents", http_addr))
+            .send()
+            .await
+        {
             if let Ok(body) = response.json::<serde_json::Value>().await {
                 // The endpoint returns a JSON array directly, not wrapped in an object
                 if let Some(agents) = body.as_array() {
@@ -399,7 +452,7 @@ pub async fn submit_topology(http_addr: &str, node_id: &str, gpu_count: usize) -
     });
 
     match client
-        .post(&format!("{}/api/v1/topology", http_addr))
+        .post(format!("{}/api/v1/topology", http_addr))
         .json(&topology)
         .send()
         .await
@@ -408,13 +461,16 @@ pub async fn submit_topology(http_addr: &str, node_id: &str, gpu_count: usize) -
             if response.status().is_success() {
                 true
             } else {
-                eprintln!("Topology submission failed with status: {}", response.status());
+                eprintln!(
+                    "Topology submission failed with status: {}",
+                    response.status()
+                );
                 if let Ok(body) = response.text().await {
                     eprintln!("Response body: {}", body);
                 }
                 false
             }
-        },
+        }
         Err(e) => {
             eprintln!("Topology submission request error: {}", e);
             false
@@ -426,7 +482,7 @@ pub async fn submit_topology(http_addr: &str, node_id: &str, gpu_count: usize) -
 pub async fn trigger_replan(http_addr: &str) -> bool {
     let client = reqwest::Client::new();
     match client
-        .post(&format!("{}/api/v1/replan", http_addr))
+        .post(format!("{}/api/v1/replan", http_addr))
         .send()
         .await
     {
@@ -440,7 +496,7 @@ pub async fn trigger_replan(http_addr: &str) -> bool {
                 }
                 false
             }
-        },
+        }
         Err(e) => {
             eprintln!("Replan request error: {}", e);
             false

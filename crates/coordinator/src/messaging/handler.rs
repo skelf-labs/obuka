@@ -3,17 +3,17 @@
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ed25519_dalek::Signer;
+use gpu_aware_common::types::PlanType;
 use gpu_aware_protocol::messages::{
-    AgentRequest, CalibrationConfig, ClusterInfo, CoordinatorResponse, ErrorCode, ErrorResponse,
-    HeartbeatAckResponse, MetricsAckResponse, PlanBundle, PlanResponse, RegisterAckResponse,
-    RegisterRequest, RequestPlanRequest, SessionEndedResponse, SessionStartedResponse,
-    SubmitMetricsRequest, SubmitTopologyRequest, TopologyAckResponse, RunSummary, FeatureGains,
-    StartSessionRequest, EndSessionRequest, HeartbeatRequest,
+    AgentRequest, CalibrationConfig, ClusterInfo, CoordinatorResponse, EndSessionRequest,
+    ErrorCode, ErrorResponse, FeatureGains, HeartbeatAckResponse, HeartbeatRequest,
+    MetricsAckResponse, PlanBundle, PlanResponse, RegisterAckResponse, RegisterRequest,
+    RequestPlanRequest, RunSummary, SessionEndedResponse, SessionStartedResponse,
+    StartSessionRequest, SubmitMetricsRequest, SubmitTopologyRequest, TopologyAckResponse,
 };
 use gpu_aware_protocol::signing::KeyPair;
-use gpu_aware_common::types::PlanType;
-use ed25519_dalek::Signer;
-use sha2::{Sha256, Digest};
+use sha2::{Digest, Sha256};
 use tokio::sync::RwLock;
 use tracing::{debug, info, warn};
 
@@ -26,7 +26,10 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         return false;
     }
     // XOR all bytes together; if all match, result is 0
-    let result = a.iter().zip(b.iter()).fold(0u8, |acc, (x, y)| acc | (x ^ y));
+    let result = a
+        .iter()
+        .zip(b.iter())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y));
     result == 0
 }
 
@@ -70,28 +73,46 @@ impl MessageHandler {
                         warn!(error = %e, "Failed to load signing key, generating new one");
                         let keypair = KeyPair::generate();
                         // Store the new key
-                        store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+                        store
+                            .store_config(
+                                CONFIG_SIGNING_KEY.to_string(),
+                                keypair.to_bytes().to_vec(),
+                            )
+                            .await;
                         info!(node_id = %node_id, "Generated and stored new signing key");
                         keypair
                     }
                 }
             } else {
-                warn!(len = key_bytes.len(), "Invalid signing key length in store, generating new one");
+                warn!(
+                    len = key_bytes.len(),
+                    "Invalid signing key length in store, generating new one"
+                );
                 let keypair = KeyPair::generate();
-                store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+                store
+                    .store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec())
+                    .await;
                 info!(node_id = %node_id, "Generated and stored new signing key");
                 keypair
             }
         } else {
             // No existing key, generate and store
             let keypair = KeyPair::generate();
-            store.store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec()).await;
+            store
+                .store_config(CONFIG_SIGNING_KEY.to_string(), keypair.to_bytes().to_vec())
+                .await;
             info!(node_id = %node_id, "Generated and stored new signing key");
             keypair
         };
 
         info!(node_id = %node_id, auth_enabled = api_key.is_some(), "Signing key ready for plan authentication");
-        Self { store, coordinator, signing_key, node_id, api_key }
+        Self {
+            store,
+            coordinator,
+            signing_key,
+            node_id,
+            api_key,
+        }
     }
 
     /// Generate a unique request ID for tracing.
@@ -109,7 +130,9 @@ impl MessageHandler {
             // No API key configured, authentication not required
             (None, _) => Ok(()),
             // API key configured and token matches
-            (Some(key), Some(token)) if constant_time_eq(key.as_bytes(), token.as_bytes()) => Ok(()),
+            (Some(key), Some(token)) if constant_time_eq(key.as_bytes(), token.as_bytes()) => {
+                Ok(())
+            }
             // API key configured but no token provided
             (Some(_), None) => Err("authentication required".to_string()),
             // API key configured but token doesn't match
@@ -212,7 +235,12 @@ impl MessageHandler {
 
         // Use random bytes for unpredictable token
         let random_bytes: [u8; 16] = rand::random();
-        let token = format!("session-{}-{}-{}", req.node_id, timestamp, hex::encode(random_bytes));
+        let token = format!(
+            "session-{}-{}-{}",
+            req.node_id,
+            timestamp,
+            hex::encode(random_bytes)
+        );
 
         // Register agent with coordinator state
         let agent_info = AgentInfo {
@@ -220,7 +248,11 @@ impl MessageHandler {
             hostname: req.hostname.clone(),
             connected_at: timestamp,
             last_heartbeat: timestamp,
-            gpu_count: req.topology.as_ref().map(|t| t.gpus.len() as u32).unwrap_or(0),
+            gpu_count: req
+                .topology
+                .as_ref()
+                .map(|t| t.gpus.len() as u32)
+                .unwrap_or(0),
         };
 
         {

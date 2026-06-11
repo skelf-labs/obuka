@@ -24,9 +24,18 @@ Reference documentation for CLI, SDK, and economic analysis.
 
     ---
 
-    Cost analysis and ROI projections.
+    Cost analysis and ROI projections, starting from the measured floor.
 
     [:octicons-arrow-right-24: ROI Guide](economics-roi.md)
+
+-   :material-table-check:{ .lg .middle } __Measured results__
+
+    ---
+
+    Primary-source dump of every measurement in the docs, with run IDs
+    and links to the underlying JSON artefacts.
+
+    [:octicons-arrow-right-24: Measured results](measured-results.md)
 
 </div>
 

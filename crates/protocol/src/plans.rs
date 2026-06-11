@@ -7,8 +7,7 @@ use serde::{Deserialize as SerdeDeserialize, Serialize as SerdeSerialize};
 // === TAC Plans ===
 
 /// Topology-Aware Collectives plan.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct TacPlan {
     /// Plan identifier.
     pub plan_id: PlanId,
@@ -25,8 +24,7 @@ pub struct TacPlan {
 }
 
 /// Ring configuration for a collective operation.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct RingConfig {
     /// Ring identifier.
     pub ring_id: String,
@@ -43,8 +41,18 @@ pub struct RingConfig {
 }
 
 /// Collective operation type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CollectiveType {
     /// All-reduce operation.
@@ -60,8 +68,7 @@ pub enum CollectiveType {
 }
 
 /// Hierarchical topology configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct HierarchyConfig {
     /// Levels in the hierarchy (e.g., GPU -> Node -> Rack -> Cluster).
     pub levels: Vec<HierarchyLevel>,
@@ -70,8 +77,7 @@ pub struct HierarchyConfig {
 }
 
 /// Hierarchy level definition.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct HierarchyLevel {
     /// Level name.
     pub name: String,
@@ -80,8 +86,7 @@ pub struct HierarchyLevel {
 }
 
 /// TAC fallback configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct TacFallbackConfig {
     /// Fallback mode.
     pub mode: TacFallbackMode,
@@ -92,8 +97,18 @@ pub struct TacFallbackConfig {
 }
 
 /// TAC fallback mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum TacFallbackMode {
     /// Automatically revert to NCCL defaults.
@@ -107,8 +122,7 @@ pub enum TacFallbackMode {
 // === AGO Plans ===
 
 /// Async Gradient Overlap plan.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct AgoPlan {
     /// Plan identifier.
     pub plan_id: PlanId,
@@ -129,8 +143,7 @@ pub struct AgoPlan {
 }
 
 /// Gradient bucket configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct BucketConfig {
     /// Bucket identifier.
     pub bucket_id: u32,
@@ -145,8 +158,7 @@ pub struct BucketConfig {
 }
 
 /// CUDA stream configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct StreamConfig {
     /// Reduce-scatter stream priority.
     pub rs_priority: i32,
@@ -157,8 +169,7 @@ pub struct StreamConfig {
 }
 
 /// Optimizer coordination configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct OptimizerConfig {
     /// Optimizer mode.
     pub mode: OptimizerMode,
@@ -167,8 +178,18 @@ pub struct OptimizerConfig {
 }
 
 /// Optimizer partitioning mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum OptimizerMode {
     /// Sharded optimizer state (ZeRO-style).
@@ -178,8 +199,7 @@ pub enum OptimizerMode {
 }
 
 /// Shard assignment for optimizer state.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ShardAssignment {
     /// Parameter name.
     pub parameter: String,
@@ -190,8 +210,7 @@ pub struct ShardAssignment {
 }
 
 /// Pipeline bandwidth reservation configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct PipelineConfig {
     /// Reserved bandwidth percentage.
     pub reserve_bw_pct: f64,
@@ -202,8 +221,7 @@ pub struct PipelineConfig {
 }
 
 /// Watchdog configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct WatchdogConfig {
     /// Enabled flag.
     pub enabled: bool,
@@ -214,8 +232,18 @@ pub struct WatchdogConfig {
 }
 
 /// Watchdog timeout action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum WatchdogAction {
     /// Log warning and continue.
@@ -229,8 +257,7 @@ pub enum WatchdogAction {
 // === FP8 Plans ===
 
 /// FP8 precision plan.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct Fp8Plan {
     /// Plan identifier.
     pub plan_id: PlanId,
@@ -251,8 +278,18 @@ pub struct Fp8Plan {
 }
 
 /// FP8 format type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 pub enum Fp8Format {
     /// E4M3 format (higher precision).
     E4M3,
@@ -261,8 +298,7 @@ pub enum Fp8Format {
 }
 
 /// Per-layer FP8 policy.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct LayerPolicy {
     /// Layer name pattern (glob).
     pub layer_pattern: String,
@@ -275,8 +311,7 @@ pub struct LayerPolicy {
 }
 
 /// Scale configuration for a tensor.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct ScaleConfig {
     /// Tensor name.
     pub tensor_name: String,
@@ -289,8 +324,7 @@ pub struct ScaleConfig {
 }
 
 /// FP8 fallback configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct Fp8FallbackConfig {
     /// Enable automatic fallback.
     pub enabled: bool,
@@ -305,8 +339,7 @@ pub struct Fp8FallbackConfig {
 }
 
 /// Checkpoint handling configuration.
-#[derive(Debug, Clone, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(Debug, Clone, Archive, Serialize, Deserialize, SerdeSerialize, SerdeDeserialize)]
 pub struct CheckpointConfig {
     /// Save scales with checkpoint.
     pub save_scales: bool,
@@ -317,8 +350,18 @@ pub struct CheckpointConfig {
 }
 
 /// Checkpoint weight precision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Archive, Serialize, Deserialize)]
-#[derive(SerdeSerialize, SerdeDeserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Archive,
+    Serialize,
+    Deserialize,
+    SerdeSerialize,
+    SerdeDeserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum CheckpointPrecision {
     /// Keep FP8 precision.
@@ -343,7 +386,12 @@ mod tests {
                 ring_id: "ring-0".to_string(),
                 collective_type: CollectiveType::AllReduce,
                 ranks: vec![0, 1, 2, 3],
-                node_assignments: vec!["node-1".to_string(), "node-1".to_string(), "node-2".to_string(), "node-2".to_string()],
+                node_assignments: vec![
+                    "node-1".to_string(),
+                    "node-1".to_string(),
+                    "node-2".to_string(),
+                    "node-2".to_string(),
+                ],
                 intra_node: false,
                 nvlink_optimized: true,
             }],
