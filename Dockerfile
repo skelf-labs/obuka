@@ -1,6 +1,10 @@
 # Multi-stage build for the obuka coordinator, agent, and simulator binaries.
 # Stage 1: builder
-FROM rust:1.82-bookworm AS builder
+#
+# Float on rust:1-bookworm rather than pinning a minor — some Cargo.lock
+# entries require edition2024 (stabilized in 1.85) and we want behavior
+# parity with the GitHub runner which uses dtolnay/rust-toolchain@stable.
+FROM rust:1-bookworm AS builder
 
 RUN apt-get update && apt-get install -y \
         cmake \
