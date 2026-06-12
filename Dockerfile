@@ -24,10 +24,15 @@ COPY tests/ tests/
 RUN mkdir -p dashboard/dist && \
     printf '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
 
+# The root Cargo.toml is a virtual-workspace-with-root-package; the three
+# release binaries live in workspace members, so `--bin <name>` alone fails
+# (cargo only searches the root package). Use `-p <pkg>` to point cargo at
+# the right member; each of these crates has exactly one bin target so no
+# `--bin` is needed.
 RUN cargo build --release \
-        --bin gpu-aware-coordinator \
-        --bin gpu-aware-agent \
-        --bin gpu-aware-sim
+        -p gpu-aware-coordinator \
+        -p gpu-aware-agent \
+        -p gpu-aware-sim
 
 # Stage 2: Runtime image for coordinator
 FROM debian:bookworm-slim AS coordinator
