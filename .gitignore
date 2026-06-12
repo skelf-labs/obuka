@@ -1,7 +1,9 @@
 # Rust build artifacts
 /target/
 **/*.rs.bk
-Cargo.lock
+# Cargo.lock is committed — obuka ships binary crates (coordinator, agent,
+# sim) and reproducible builds depend on the lockfile being in the repo so
+# the release Docker build context can find it.
 
 # IDE and editor files
 .idea/
