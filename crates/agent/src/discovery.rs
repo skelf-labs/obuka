@@ -343,19 +343,8 @@ fn get_numa_node(device_path: &Path) -> i32 {
 
 /// Check for NVSwitch presence.
 fn check_nvswitch() -> bool {
-    // Check for nvidia-fabricmanager or nvswitch devices
-    let nvswitch_path = Path::new("/dev/nvidia-nvswitch0");
-    if nvswitch_path.exists() {
-        return true;
-    }
-
-    // Check in /sys
-    let sys_path = Path::new("/sys/class/nvidia-nvswitch");
-    if sys_path.exists() {
-        return true;
-    }
-
-    false
+    // NVSwitch shows up as a device node or under /sys
+    Path::new("/dev/nvidia-nvswitch0").exists() || Path::new("/sys/class/nvidia-nvswitch").exists()
 }
 
 /// Build NUMA node mapping for GPUs.
