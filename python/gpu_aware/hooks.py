@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Iterator
 
 if TYPE_CHECKING:
-    import torch
     import torch.nn as nn
     from torch.optim import Optimizer
 
@@ -157,7 +156,6 @@ class TrainingHooks:
             Model with optimizations applied.
         """
         try:
-            import torch.nn as nn
             from torch.nn.parallel import DistributedDataParallel as DDP
         except ImportError:
             return model
@@ -192,7 +190,7 @@ class TrainingHooks:
     def _setup_tac(self, model: Any) -> None:
         """Set up TAC process groups."""
         try:
-            import torch.distributed as dist
+            import torch.distributed  # noqa: F401  (availability probe)
 
             from gpu_aware.tac import apply_process_group
         except ImportError:
@@ -215,7 +213,7 @@ class TrainingHooks:
     def _setup_fp8(self, model: Any) -> Any:
         """Set up FP8 precision."""
         try:
-            from gpu_aware.fp8 import Fp8Manager
+            from gpu_aware.fp8 import Fp8Manager  # noqa: F401  (availability probe)
         except ImportError:
             return model
 
@@ -266,7 +264,8 @@ class TrainingHooks:
                 callback(self._current_step, self._metrics)
 
             # Log if needed
-            if self._config.log_interval > 0 and self._current_step % self._config.log_interval == 0:
+            interval = self._config.log_interval
+            if interval > 0 and self._current_step % interval == 0:
                 self._log_metrics()
 
     @contextmanager

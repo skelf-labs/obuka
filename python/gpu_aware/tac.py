@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    import torch.distributed as dist
 
     from gpu_aware.session import TacConfig
 
@@ -240,7 +239,6 @@ def hierarchical_reduce_scatter(
         op: Reduction operation.
     """
     try:
-        import torch
         import torch.distributed as dist
     except ImportError:
         raise ImportError("PyTorch is required")

@@ -11,7 +11,6 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Iterator
 
 if TYPE_CHECKING:
-    import torch
     import torch.nn as nn
 
     from gpu_aware.agent import AgentClient
@@ -326,7 +325,9 @@ class Fp8Manager:
             return module
 
         device_name = torch.cuda.get_device_name(0).lower()
-        is_nvidia = any(x in device_name for x in ["nvidia", "a100", "h100", "h200", "b100", "b200"])
+        is_nvidia = any(
+            x in device_name for x in ["nvidia", "a100", "h100", "h200", "b100", "b200"]
+        )
         is_amd = any(x in device_name for x in ["amd", "mi200", "mi250", "mi300", "instinct"])
 
         # NVIDIA path: TransformerEngine
@@ -617,7 +618,7 @@ def detect_fp8_support() -> dict[str, bool]:
         pass
 
     try:
-        import transformer_engine
+        import transformer_engine  # noqa: F401  (availability probe)
 
         support["nvidia_te"] = True
     except ImportError:

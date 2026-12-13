@@ -11,8 +11,7 @@ ongoing backward pass computation.
 from __future__ import annotations
 
 import logging
-import time
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import torch
@@ -167,17 +166,10 @@ class AgoCommHook:
         # Get bucket index
         bucket_index = bucket.index()
 
-        # Find matching bucket config
-        bucket_config = None
-        for bc in self._config.buckets:
-            if bc.bucket_id == bucket_index:
-                bucket_config = bc
-                break
-
         # Overlap whenever AGO is enabled and CUDA is present. (Previously this
         # also required a matching per-bucket config entry, so an empty bucket
         # list silently reverted every bucket to synchronous all-reduce — the
-        # bug that made AGO a no-op. `bucket_config` is now only used for stats.)
+        # bug that made AGO a no-op.)
         use_overlap = self._config.enabled and torch.cuda.is_available()
 
         if not use_overlap:
@@ -261,7 +253,7 @@ class AgoCommHook:
     def _update_overlap_stats(self) -> None:
         """Update overlap statistics from timing events."""
         try:
-            import torch
+            import torch  # noqa: F401  (availability probe)
         except ImportError:
             return
 
@@ -442,7 +434,7 @@ class GradientBucketManager:
             Dictionary mapping bucket IDs to parameter lists.
         """
         try:
-            import torch.nn as nn
+            import torch.nn  # noqa: F401  (availability probe)
         except ImportError:
             raise ImportError("PyTorch is required")
 
