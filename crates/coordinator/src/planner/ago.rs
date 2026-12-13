@@ -390,7 +390,7 @@ impl AgoPlanner {
 
         // Sort layers by compute order (reverse for gradient computation)
         let mut layers = model_info.layers.clone();
-        layers.sort_by(|a, b| b.compute_order.cmp(&a.compute_order));
+        layers.sort_by_key(|l| std::cmp::Reverse(l.compute_order));
 
         for layer in &layers {
             if current_bucket_size + layer.grad_bytes > bucket_size_bytes && current_bucket_size > 0
