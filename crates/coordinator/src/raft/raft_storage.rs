@@ -137,6 +137,8 @@ impl SledRaftStorage {
     }
 
     /// Load persisted state from disk.
+    // `StorageError` is openraft's storage error type, used by every storage method.
+    #[allow(clippy::result_large_err)]
     pub async fn load(&self) -> Result<(), StorageError<RaftNodeId>> {
         // Load vote
         let vote_tree = self

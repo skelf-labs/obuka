@@ -53,6 +53,8 @@ impl RaftConnection {
     }
 
     /// Make an RPC request.
+    // The error type is dictated by openraft's `RaftNetwork` trait.
+    #[allow(clippy::result_large_err)]
     async fn rpc<Req, Resp, E>(
         &self,
         endpoint: &str,
