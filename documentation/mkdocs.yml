@@ -1,8 +1,8 @@
 site_name: obuka
 site_description: A control plane that co-tunes collective topology, gradient overlap, and FP8 precision for PyTorch DDP/FSDP training — drop-in, no model code changes.
 site_url: https://obuka.readthedocs.io
-repo_url: https://github.com/Skelf-Research/obuka
-repo_name: Skelf-Research/obuka
+repo_url: https://github.com/skelf-labs/obuka
+repo_name: skelf-labs/obuka
 
 theme:
   name: material
@@ -68,7 +68,7 @@ markdown_extensions:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/Skelf-Research/obuka
+      link: https://github.com/skelf-labs/obuka
   version:
     provider: mike
 

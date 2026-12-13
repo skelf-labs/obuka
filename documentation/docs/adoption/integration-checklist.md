@@ -16,7 +16,7 @@ ten-minute filter.
 - [ ] Confirm hardware: at least one host with SM ≥ 8.9 (Ada / Hopper) GPUs
       if FP8 is desired. Check with `nvidia-smi --query-gpu=compute_cap --format=csv`.
 - [ ] Confirm software: PyTorch ≥ 2.4, NCCL ≥ 2.18, CUDA ≥ 12.0. Cross-check
-      against [`docs/compatibility.md`](https://github.com/Skelf-Research/obuka/blob/main/docs/compatibility.md).
+      against [`docs/compatibility.md`](https://github.com/skelf-labs/obuka/blob/main/docs/compatibility.md).
 - [ ] Confirm topology: are GPUs PCIe-only between cards, NVLink, or
       multi-node? This determines which features will actually show benefit
       (see [Where it fits](where-it-fits.md)).
@@ -34,7 +34,7 @@ ten-minute filter.
 GPUs needed.
 
 ```bash
-git clone https://github.com/Skelf-Research/obuka.git && cd obuka
+git clone https://github.com/skelf-labs/obuka.git && cd obuka
 sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
 mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
 
@@ -65,20 +65,20 @@ This is where the sprint diverges depending on whether you're running on
 prem or in cloud — the steps below assume on-prem. For rented
 short-term boxes, point the bench harness at vast.ai using the same
 flow as our measurements (see
-[`bench/experiments/`](https://github.com/Skelf-Research/obuka/tree/main/bench/experiments)).
+[`bench/experiments/`](https://github.com/skelf-labs/obuka/tree/main/bench/experiments)).
 
 1. Pick one node from your cluster. Install the obuka coordinator and
    agent:
    ```bash
-   docker pull ghcr.io/skelf-research/obuka-coordinator:latest
-   docker pull ghcr.io/skelf-research/obuka-agent:latest
+   docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
+   docker pull ghcr.io/skelf-labs/obuka-agent:latest
    ```
 2. Start the coordinator (config in `bench/experiments/smoke_1gpu.yaml`
    for reference):
    ```bash
    docker run -d --network host \
      -v /var/lib/obuka:/var/lib/gpu-aware \
-     ghcr.io/skelf-research/obuka-coordinator:latest \
+     ghcr.io/skelf-labs/obuka-coordinator:latest \
      serve --admin-addr 0.0.0.0:8080 --nng-addr tcp://0.0.0.0:9000
    ```
 3. Start the agent on the training node, pointing at the coordinator.

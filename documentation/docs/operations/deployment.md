@@ -86,7 +86,7 @@ version: '3.8'
 
 services:
   coordinator:
-    image: ghcr.io/skelf-research/obuka-coordinator:latest
+    image: ghcr.io/skelf-labs/obuka-coordinator:latest
     container_name: gpu-coordinator
     ports:
       - "8080:8080"
@@ -103,7 +103,7 @@ services:
       retries: 3
 
   agent:
-    image: ghcr.io/skelf-research/obuka-agent:latest
+    image: ghcr.io/skelf-labs/obuka-agent:latest
     container_name: gpu-agent
     depends_on:
       coordinator:
@@ -180,7 +180,7 @@ spec:
       serviceAccountName: gpu-aware
       containers:
       - name: coordinator
-        image: ghcr.io/skelf-research/obuka-coordinator:latest
+        image: ghcr.io/skelf-labs/obuka-coordinator:latest
         ports:
         - containerPort: 8080
           name: http
@@ -270,7 +270,7 @@ spec:
         nvidia.com/gpu: "true"
       containers:
       - name: agent
-        image: ghcr.io/skelf-research/obuka-agent:latest
+        image: ghcr.io/skelf-labs/obuka-agent:latest
         env:
         - name: NODE_NAME
           valueFrom:
@@ -405,7 +405,7 @@ Import the provided dashboard:
 ```bash
 # Download dashboard
 curl -o gpu-aware-dashboard.json \
-    https://raw.githubusercontent.com/Skelf-Research/obuka/main/deploy/grafana/dashboard.json
+    https://raw.githubusercontent.com/skelf-labs/obuka/main/deploy/grafana/dashboard.json
 
 # Import via Grafana API
 curl -X POST -H "Content-Type: application/json" \

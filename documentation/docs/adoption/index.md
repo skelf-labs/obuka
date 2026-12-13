@@ -39,7 +39,7 @@ DGX-style) the same model is closer to baseline; AGO has less to overlap.
 ### 4. What GPUs do you have?
 
 For full benefit you need **SM ≥ 8.9** (Ada / Hopper). See
-[Hardware compatibility](https://github.com/Skelf-Research/obuka/blob/main/docs/compatibility.md).
+[Hardware compatibility](https://github.com/skelf-labs/obuka/blob/main/docs/compatibility.md).
 
 | GPU | TAC | AGO | FP8 |
 |---|---|---|---|

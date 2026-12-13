@@ -8,7 +8,7 @@ scope where free-tier help isn't a good fit.
 
 For bugs, feature requests, integration questions, and general "is this
 the right tool?" — open an issue at
-[github.com/Skelf-Research/obuka/issues](https://github.com/Skelf-Research/obuka/issues).
+[github.com/skelf-labs/obuka/issues](https://github.com/skelf-labs/obuka/issues).
 
 The bug-report template (`.github/ISSUE_TEMPLATE/bug_report.md`) asks
 for the right shape of context up-front:
@@ -31,7 +31,7 @@ longer.
 
 ## Security issues
 
-[`SECURITY.md`](https://github.com/Skelf-Research/obuka/blob/main/SECURITY.md)
+[`SECURITY.md`](https://github.com/skelf-labs/obuka/blob/main/SECURITY.md)
 has the disclosure process. **Do not** open public issues for
 vulnerabilities. Email `me@dipankar.name`. Acknowledgement within 72
 hours, status within 7 days, fix within 30 days for high-severity issues.
@@ -91,7 +91,7 @@ cluster.
 ### Contact
 
 `me@dipankar.name` — the same address as
-[`SECURITY.md`](https://github.com/Skelf-Research/obuka/blob/main/SECURITY.md).
+[`SECURITY.md`](https://github.com/skelf-labs/obuka/blob/main/SECURITY.md).
 Lead with the scope you have in mind (one of the four above is best),
 a one-paragraph description of your cluster + workload, and a
 preferred timeline. Replies within 3 business days.

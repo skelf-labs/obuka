@@ -99,15 +99,15 @@ cluster spec to audit any number we report.
 === "Pre-built containers"
 
     ```bash
-    docker pull ghcr.io/skelf-research/obuka-coordinator:latest
-    docker pull ghcr.io/skelf-research/obuka-agent:latest
-    docker pull ghcr.io/skelf-research/obuka-sim:latest   # offline simulator, no GPU
+    docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
+    docker pull ghcr.io/skelf-labs/obuka-agent:latest
+    docker pull ghcr.io/skelf-labs/obuka-sim:latest   # offline simulator, no GPU
     ```
 
 === "Build from source"
 
     ```bash
-    git clone https://github.com/Skelf-Research/obuka.git && cd obuka
+    git clone https://github.com/skelf-labs/obuka.git && cd obuka
     sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
     mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
     cargo build --release --workspace

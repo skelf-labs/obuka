@@ -1,6 +1,6 @@
 # obuka — GPU-Aware Training Stack
 
-[![CI](https://github.com/Skelf-Research/obuka/actions/workflows/ci.yml/badge.svg)](https://github.com/Skelf-Research/obuka/actions/workflows/ci.yml)
+[![CI](https://github.com/skelf-labs/obuka/actions/workflows/ci.yml/badge.svg)](https://github.com/skelf-labs/obuka/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org/)
@@ -73,19 +73,19 @@ Each tagged release publishes images to GitHub Container Registry:
 
 ```bash
 # Coordinator
-docker pull ghcr.io/skelf-research/obuka-coordinator:latest
+docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
 
 # Per-node agent
-docker pull ghcr.io/skelf-research/obuka-agent:latest
+docker pull ghcr.io/skelf-labs/obuka-agent:latest
 
 # Offline sweep simulator (no GPU needed)
-docker pull ghcr.io/skelf-research/obuka-sim:latest
+docker pull ghcr.io/skelf-labs/obuka-sim:latest
 ```
 
 ### Option B — Build from source
 
 ```bash
-git clone https://github.com/Skelf-Research/obuka.git
+git clone https://github.com/skelf-labs/obuka.git
 cd obuka
 
 # One-time setup for the coordinator's embedded dashboard

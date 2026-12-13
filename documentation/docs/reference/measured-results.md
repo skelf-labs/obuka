@@ -125,7 +125,7 @@ hardware-constants invariant the cost model relies on. Source:
 Each row's JSON is in [`obuka-paper/results/measured/`](https://github.com/Skelf-Research/obuka-paper/tree/main/results/measured),
 named after its experiment. To re-run on rented hardware, the bench harness
 config files are in
-[`bench/experiments/`](https://github.com/Skelf-Research/obuka/tree/main/bench/experiments):
+[`bench/experiments/`](https://github.com/skelf-labs/obuka/tree/main/bench/experiments):
 
 ```bash
 # Example: re-run the 8×RTX 4090 super-additivity sweep
