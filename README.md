@@ -20,7 +20,7 @@ training loop. Drop-in: no model code changes, no framework migration.
 | 8× RTX 4090 (PCIe), gpt-350m | **+TAC +AGO +FP8** | 300.0 ms | 218\,427 tok/s | 14.43 GB | **2.51×, −20% memory** |
 
 Raw run JSON (with run IDs you can re-pull from object storage):
-[`obuka-paper/results/measured/`](../obuka-paper/results/measured/).
+[`obuka-paper/results/measured/`](https://github.com/sarkar-dipankar/obuka-paper/tree/main/results/measured).
 Reproduce with `obuka-bench run bench/experiments/<file>.yaml --live …`.
 
 **At larger scale**, the cost-model shared by the joint planner and the

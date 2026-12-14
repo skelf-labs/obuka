@@ -49,7 +49,7 @@ This section covers development topics for contributors and integrators.
 ### Clone and Build
 
 ```bash
-git clone https://github.com/your-org/obuka.git
+git clone https://github.com/skelf-labs/obuka.git
 cd obuka
 cargo build
 ```

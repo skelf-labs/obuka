@@ -26,7 +26,7 @@ This guide covers deploying the GPU-aware training stack in production environme
 
 ```bash
 # Clone repository
-git clone https://github.com/your-org/obuka.git
+git clone https://github.com/skelf-labs/obuka.git
 cd obuka
 
 # Build release binaries

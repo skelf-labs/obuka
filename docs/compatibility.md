@@ -59,7 +59,7 @@ for FP8 execution`. This is upstream behaviour in Transformer Engine.
 |---|---|---|---|---|
 | `nvcr.io/nvidia/pytorch:24.07-py3` | ~15 GB | ✅ pre-installed | Hopper / Ada FP8 experiments | Pull is slow on hosts with capped registry bandwidth; budget ≥ 15 min for first pull |
 | `pytorch/pytorch:2.4.0-cuda12.4-cudnn9-devel` | ~6 GB | ❌ | Multi-GPU AGO / TAC experiments without FP8, or hosts with slow inet | `pip install transformer-engine` from source fails fast (~30 s) — install needs nvcc + libcudnn-dev that aren't in this image |
-| `ghcr.io/dipankar/obuka-{coordinator,agent,sim}` | varies | — | Production deployment of the control plane itself | Not for the training runner |
+| `ghcr.io/skelf-labs/obuka-{coordinator,agent,sim}` | varies | — | Production deployment of the control plane itself | Not for the training runner |
 
 Override via `obuka-bench run … --image <image>`. The default is the NGC
 image because Transformer Engine is by far the most fragile thing to install

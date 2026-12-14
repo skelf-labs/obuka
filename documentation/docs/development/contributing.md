@@ -16,7 +16,7 @@ How to contribute to the GPU-Aware Training Stack.
 ```bash
 git clone https://github.com/YOUR-USERNAME/obuka.git
 cd obuka
-git remote add upstream https://github.com/your-org/obuka.git
+git remote add upstream https://github.com/skelf-labs/obuka.git
 ```
 
 ### 2. Create Branch

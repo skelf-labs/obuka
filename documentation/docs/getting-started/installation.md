@@ -30,7 +30,7 @@ rustc --version
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/obuka.git
+git clone https://github.com/skelf-labs/obuka.git
 cd obuka
 
 # Build release binaries
@@ -61,8 +61,8 @@ Docker provides the easiest way to get started without building from source.
 
 ```bash
 # Pull latest images
-docker pull ghcr.io/your-org/gpu-aware-coordinator:latest
-docker pull ghcr.io/your-org/gpu-aware-agent:latest
+docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
+docker pull ghcr.io/skelf-labs/obuka-agent:latest
 ```
 
 ### Run with Docker Compose
@@ -74,7 +74,7 @@ version: '3.8'
 
 services:
   coordinator:
-    image: ghcr.io/your-org/gpu-aware-coordinator:latest
+    image: ghcr.io/skelf-labs/obuka-coordinator:latest
     ports:
       - "8080:8080"
       - "9000:9000"
@@ -83,7 +83,7 @@ services:
     command: serve --bootstrap
 
   agent:
-    image: ghcr.io/your-org/gpu-aware-agent:latest
+    image: ghcr.io/skelf-labs/obuka-agent:latest
     depends_on:
       - coordinator
     environment:
@@ -115,9 +115,8 @@ For production Kubernetes deployments, use the provided Helm chart or manifests.
 ### Using Helm
 
 ```bash
-# Add the Helm repository
-helm repo add gpu-aware https://your-org.github.io/obuka/charts
-helm repo update
+# The Helm chart repository is not published yet; until it is, install
+# from the chart in a clone of the repo: deploy/helm/gpu-aware
 
 # Install the coordinator
 helm install coordinator gpu-aware/coordinator \
@@ -136,9 +135,9 @@ helm install agent gpu-aware/agent \
 
 ```bash
 # Apply the manifests directly
-kubectl apply -f https://raw.githubusercontent.com/your-org/obuka/main/deploy/kubernetes/namespace.yaml
-kubectl apply -f https://raw.githubusercontent.com/your-org/obuka/main/deploy/kubernetes/coordinator.yaml
-kubectl apply -f https://raw.githubusercontent.com/your-org/obuka/main/deploy/kubernetes/agent.yaml
+kubectl apply -f https://raw.githubusercontent.com/skelf-labs/obuka/main/deploy/kubernetes/namespace.yaml
+kubectl apply -f https://raw.githubusercontent.com/skelf-labs/obuka/main/deploy/kubernetes/coordinator-statefulset.yaml
+kubectl apply -f https://raw.githubusercontent.com/skelf-labs/obuka/main/deploy/kubernetes/agent-daemonset.yaml
 ```
 
 ## Python SDK

@@ -40,9 +40,9 @@ fp8 = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/dipankar/obuka"
-Documentation = "https://github.com/dipankar/obuka/docs"
-Repository = "https://github.com/dipankar/obuka"
+Homepage = "https://github.com/skelf-labs/obuka"
+Documentation = "https://github.com/skelf-labs/obuka/tree/main/docs"
+Repository = "https://github.com/skelf-labs/obuka"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -2,7 +2,7 @@
 
 Primary-source dump of every measurement obuka cites in user-facing docs.
 Each row links to the underlying JSON artefact in the
-[`obuka-paper`](https://github.com/Skelf-Research/obuka-paper) repo.
+[`obuka-paper`](https://github.com/sarkar-dipankar/obuka-paper) repo.
 
 If a number in this site is not traceable to one of these rows, it is a
 **cost-model projection** — and the page citing it tells you which
@@ -38,12 +38,12 @@ hardware constants.
 Scaling relative to H100: A100 = 0.527, RTX 4090 = 0.390, RTX A6000 = 0.222.
 The ordering matches expectations from raw FP32 throughput, which is the
 hardware-constants invariant the cost model relies on. Source:
-[`calibration_baseline.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/calibration_baseline.json).
+[`calibration_baseline.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/calibration_baseline.json).
 
 ## Detail: FP8 1× H100, full coverage {#fp8-1xh100-full-coverage}
 
 - **Run ID**: `obuka-fp8-1xh100-c0c5e805`
-- **JSON**: [`fp8_1xh100_v6_full.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/fp8_1xh100_v6_full.json)
+- **JSON**: [`fp8_1xh100_v6_full.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/fp8_1xh100_v6_full.json)
 - **Setup**: 1× H100 SXM, NGC `pytorch:24.07-py3` (TE pre-installed,
   FlashAttention via SDPA), gpt-350m with explicit Q/K/V projections so all
   144 `nn.Linear` modules across 24 decoder blocks are swappable.
@@ -62,7 +62,7 @@ hardware-constants invariant the cost model relies on. Source:
 ## Detail: FP8 1× H100, MLP-only {#fp8-1xh100-mlp-only}
 
 - **Run ID**: `obuka-fp8-1xh100-3ab24022`
-- **JSON**: [`fp8_1xh100_v5.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/fp8_1xh100_v5.json)
+- **JSON**: [`fp8_1xh100_v5.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/fp8_1xh100_v5.json)
 - **Setup**: same as above except gpt-350m uses `nn.MultiheadAttention`,
   whose fused QKV is a `Parameter` (not `nn.Linear`), so only MLP linears
   (72 of them) are swapped to `te.Linear`.
@@ -74,7 +74,7 @@ hardware-constants invariant the cost model relies on. Source:
 ## Detail: AGO 2× RTX 3090 PCIe {#ago-2-gpu-rtx3090}
 
 - **Run ID**: `obuka-ago-2gpu-42367689`
-- **JSON**: [`ago_2gpu_rtx3090.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/ago_2gpu_rtx3090.json)
+- **JSON**: [`ago_2gpu_rtx3090.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/ago_2gpu_rtx3090.json)
 - **Setup**: 2× RTX 3090 (vast.ai), PCIe between cards, gpt-350m, AGO
   enabled (vs baseline NCCL async allreduce).
 - **Result**: 0.996× — within noise.
@@ -95,7 +95,7 @@ hardware-constants invariant the cost model relies on. Source:
 
 - **Run IDs**: `obuka-superadd-8gpu-f63ecc70` (all-independent),
   `obuka-superadd-8gpu-joint-03ef733b` (all-joint)
-- **JSON**: [`superadd_8x4090.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/superadd_8x4090.json)
+- **JSON**: [`superadd_8x4090.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/superadd_8x4090.json)
 - **Setup**: 8× RTX 4090 (Ada SM 8.9, PCIe between cards), gpt-350m with
   explicit Q/K/V (144 swappable `nn.Linear`), NGC `pytorch:24.07-py3`.
 - **Headline result**: TAC + AGO + FP8 (independent planning) gives
@@ -122,14 +122,14 @@ hardware-constants invariant the cost model relies on. Source:
 
 ## How to reproduce
 
-Each row's JSON is in [`obuka-paper/results/measured/`](https://github.com/Skelf-Research/obuka-paper/tree/main/results/measured),
+Each row's JSON is in [`obuka-paper/results/measured/`](https://github.com/sarkar-dipankar/obuka-paper/tree/main/results/measured),
 named after its experiment. To re-run on rented hardware, the bench harness
 config files are in
 [`bench/experiments/`](https://github.com/skelf-labs/obuka/tree/main/bench/experiments):
 
 ```bash
 # Example: re-run the 8×RTX 4090 super-additivity sweep
-obuka-bench run bench/experiments/superadd_8x4090.yaml \
+obuka-bench run bench/experiments/superadd_8gpu.yaml \
   --live --budget 50 --max-lifetime 60
 ```
 
@@ -160,8 +160,8 @@ total, anchored on the calibration in this page's first table.
 
 | File | Experiment |
 |---|---|
-| [`calibration_baseline.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/calibration_baseline.json) | Per-tier baseline calibration (4 hardware classes) |
-| [`fp8_1xh100_v5.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/fp8_1xh100_v5.json) | FP8 single-H100, MLP-only coverage (72 layers) |
-| [`fp8_1xh100_v6_full.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/fp8_1xh100_v6_full.json) | FP8 single-H100, full coverage (144 layers) |
-| [`ago_2gpu_rtx3090.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/ago_2gpu_rtx3090.json) | AGO 2-GPU PCIe (null result, plumbing validation) |
-| [`superadd_8x4090.json`](https://github.com/Skelf-Research/obuka-paper/blob/main/results/measured/superadd_8x4090.json) | Super-additivity 8× RTX 4090 (all features stacked) |
+| [`calibration_baseline.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/calibration_baseline.json) | Per-tier baseline calibration (4 hardware classes) |
+| [`fp8_1xh100_v5.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/fp8_1xh100_v5.json) | FP8 single-H100, MLP-only coverage (72 layers) |
+| [`fp8_1xh100_v6_full.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/fp8_1xh100_v6_full.json) | FP8 single-H100, full coverage (144 layers) |
+| [`ago_2gpu_rtx3090.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/ago_2gpu_rtx3090.json) | AGO 2-GPU PCIe (null result, plumbing validation) |
+| [`superadd_8x4090.json`](https://github.com/sarkar-dipankar/obuka-paper/blob/main/results/measured/superadd_8x4090.json) | Super-additivity 8× RTX 4090 (all features stacked) |

@@ -38,7 +38,7 @@ This guide covers deploying the GPU-aware training coordinator and agents for pr
 ### 1. Clone and Build
 
 ```bash
-git clone https://github.com/dipankar/obuka.git
+git clone https://github.com/skelf-labs/obuka.git
 cd obuka
 docker compose build
 ```
