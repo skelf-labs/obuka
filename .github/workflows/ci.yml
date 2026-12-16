@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir -p dashboard/dist
           [ -f dashboard/dist/index.html ] || echo '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -60,7 +60,7 @@ jobs:
         run: |
           mkdir -p dashboard/dist
           [ -f dashboard/dist/index.html ] || echo '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -94,7 +94,7 @@ jobs:
         run: |
           mkdir -p dashboard/dist
           [ -f dashboard/dist/index.html ] || echo '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -124,7 +124,7 @@ jobs:
         run: |
           mkdir -p dashboard/dist
           [ -f dashboard/dist/index.html ] || echo '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry

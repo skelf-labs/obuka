@@ -32,7 +32,7 @@ jobs:
       - run: |
           mkdir -p dashboard/dist
           printf '<!doctype html>placeholder' > dashboard/dist/index.html
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
