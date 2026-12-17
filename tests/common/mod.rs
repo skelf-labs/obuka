@@ -85,7 +85,26 @@ fn find_available_port() -> u16 {
 }
 
 /// Start a coordinator for testing.
+///
+/// Ports come from `find_available_port`, which releases the port before the
+/// coordinator binds it, so on a busy host another process can take it first
+/// ("Address in use"). Retry with fresh ports if the process exits during
+/// startup.
 pub async fn start_coordinator() -> TestCoordinator {
+    let mut last_err = String::new();
+    for attempt in 1..=3 {
+        match start_coordinator_once().await {
+            Ok(coordinator) => return coordinator,
+            Err(e) => {
+                eprintln!("Coordinator start attempt {} failed: {}", attempt, e);
+                last_err = e;
+            }
+        }
+    }
+    panic!("Coordinator failed to start after 3 attempts: {}", last_err);
+}
+
+async fn start_coordinator_once() -> Result<TestCoordinator, String> {
     let http_port = find_available_port();
     let nng_port = find_available_port();
 
@@ -129,7 +148,7 @@ enabled = true
     let nng_bind = format!("tcp://127.0.0.1:{}", nng_port);
     eprintln!("Starting coordinator from: {:?}", bin_path);
     eprintln!("Admin bind: {}, NNG bind: {}", admin_bind, nng_bind);
-    let process = Command::new(&bin_path)
+    let mut process = Command::new(&bin_path)
         .args([
             "--config",
             config_path.to_str().unwrap(),
@@ -153,6 +172,9 @@ enabled = true
     // seconds to bind and to elect itself Raft leader.
     let mut http_ready = false;
     for i in 0..300 {
+        if let Ok(Some(status)) = process.try_wait() {
+            return Err(format!("coordinator exited during startup ({})", status));
+        }
         if let Ok(response) = client.get(format!("{}/healthz", http_addr)).send().await {
             if response.status().is_success() {
                 eprintln!("Coordinator HTTP ready after {}ms", (i + 1) * 100 + 500);
@@ -171,6 +193,9 @@ enabled = true
     // these tests flaky on slow or loaded hosts.
     let mut leader_ready = false;
     for i in 0..300 {
+        if let Ok(Some(status)) = process.try_wait() {
+            return Err(format!("coordinator exited during startup ({})", status));
+        }
         if let Ok(response) = client.get(format!("{}/status", http_addr)).send().await {
             if response.status().is_success() {
                 let is_leader = response
@@ -198,12 +223,12 @@ enabled = true
     // Additional grace period for NNG socket to accept connections
     sleep(Duration::from_millis(200)).await;
 
-    TestCoordinator {
+    Ok(TestCoordinator {
         http_addr,
         nng_addr,
         process: Some(process),
         data_dir,
-    }
+    })
 }
 
 /// A running agent instance for testing.
