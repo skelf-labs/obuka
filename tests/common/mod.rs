@@ -149,8 +149,10 @@ enabled = true
 
     // Wait for HTTP health check to succeed
     let client = reqwest::Client::new();
+    // Generous limits: on a loaded host the coordinator can take several
+    // seconds to bind and to elect itself Raft leader.
     let mut http_ready = false;
-    for i in 0..30 {
+    for i in 0..300 {
         if let Ok(response) = client.get(format!("{}/healthz", http_addr)).send().await {
             if response.status().is_success() {
                 eprintln!("Coordinator HTTP ready after {}ms", (i + 1) * 100 + 500);
@@ -164,16 +166,33 @@ enabled = true
         eprintln!("WARNING: Coordinator HTTP health check did not succeed");
     }
 
-    // Wait for NNG socket to be ready by checking status endpoint
-    // The status endpoint returns agent info which requires NNG to be working
-    for i in 0..20 {
+    // Wait for NNG and for the single-node Raft group to elect this node
+    // leader. Until then every write returns 503 "No Leader", which made
+    // these tests flaky on slow or loaded hosts.
+    let mut leader_ready = false;
+    for i in 0..300 {
         if let Ok(response) = client.get(format!("{}/status", http_addr)).send().await {
             if response.status().is_success() {
-                eprintln!("Coordinator NNG ready after additional {}ms", (i + 1) * 100);
-                break;
+                let is_leader = response
+                    .json::<serde_json::Value>()
+                    .await
+                    .ok()
+                    .and_then(|v| v.get("is_leader").and_then(|b| b.as_bool()))
+                    .unwrap_or(false);
+                if is_leader {
+                    eprintln!(
+                        "Coordinator NNG ready and leader after additional {}ms",
+                        (i + 1) * 100
+                    );
+                    leader_ready = true;
+                    break;
+                }
             }
         }
         sleep(Duration::from_millis(100)).await;
+    }
+    if !leader_ready {
+        eprintln!("WARNING: Coordinator did not report itself leader");
     }
 
     // Additional grace period for NNG socket to accept connections
