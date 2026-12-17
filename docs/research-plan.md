@@ -9,7 +9,7 @@
 >   couplings; joint-vs-independent strictness asserted).
 > - `crates/sim` — sweep simulator producing the predicted ablation + scaling numbers
 >   (e.g. 64-GPU/2× oversub: singles TAC 2.77× / AGO 1.17× / FP8 1.89× → all-independent 6.26×,
->   **all-joint 6.72×**). Projections in `../obuka-paper/results/sim-projection/`.
+>   **all-joint 6.72×**). Projections in [`receipts/sim-projection/`](../receipts/sim-projection/).
 > - `crates/coordinator/src/planner/joint.rs` — `JointPlanner` co-tunes the AGO bucket via the cost
 >   model; wired into `state.rs:trigger_replan`; end-to-end + ablation test in `state.rs`.
 > - Per-feature `enabled` flags in `crates/common/src/config.rs` (ablation knobs).

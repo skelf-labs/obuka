@@ -1,0 +1,65 @@
+[
+  {
+    "nodes": 1,
+    "gpus": 8,
+    "baseline_tps": 877367.9437689505,
+    "joint_tps": 1642642.7432828727,
+    "joint_speedup": 1.872239298174601,
+    "joint_collective": "tree",
+    "joint_bucket_mb": 2.0
+  },
+  {
+    "nodes": 2,
+    "gpus": 16,
+    "baseline_tps": 288169.7448736894,
+    "joint_tps": 3272798.4178086245,
+    "joint_speedup": 11.357189559379865,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 8.0
+  },
+  {
+    "nodes": 4,
+    "gpus": 32,
+    "baseline_tps": 559941.6934530706,
+    "joint_tps": 6508040.741495152,
+    "joint_speedup": 11.62271146726208,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 16.0
+  },
+  {
+    "nodes": 8,
+    "gpus": 64,
+    "baseline_tps": 1103060.5036659227,
+    "joint_tps": 12915877.661293231,
+    "joint_speedup": 11.709128935691623,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 25.0
+  },
+  {
+    "nodes": 16,
+    "gpus": 128,
+    "baseline_tps": 2185293.495401494,
+    "joint_tps": 25358708.117593255,
+    "joint_speedup": 11.604257355341742,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 50.0
+  },
+  {
+    "nodes": 32,
+    "gpus": 256,
+    "baseline_tps": 4332797.269322862,
+    "joint_tps": 48925507.45728726,
+    "joint_speedup": 11.291898608709527,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 100.0
+  },
+  {
+    "nodes": 64,
+    "gpus": 512,
+    "baseline_tps": 8560668.354427248,
+    "joint_tps": 89104212.90093294,
+    "joint_speedup": 10.408557978402664,
+    "joint_collective": "hierarchical",
+    "joint_bucket_mb": 250.0
+  }
+]

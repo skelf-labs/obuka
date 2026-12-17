@@ -1,0 +1,25 @@
+{
+  "experiment": "baseline-calibration",
+  "date": "2026-06-11",
+  "model": "gpt-350m with explicit Q/K/V projections, batch=8 seq=1024",
+  "image": "nvcr.io/nvidia/pytorch:24.07-py3 (FlashAttention via SDPA, TE available)",
+  "interpretation": "Per-tier baseline step time. The cost model predicts 17.4 ms for a single H100 SXM under peak BF16 throughput; every real measurement is 10x or more slower, with the gap split between attention math (still BF16 even in SDPA's FlashAttention path), non-GEMM compute (LayerNorm/GELU/residual), and kernel launch overhead. The ratio across hardware ranks ~as expected from raw FP32 throughput (H100 > A100 > RTX 4090 > RTX A6000), validating that the cost model's hardware constants order things correctly even when absolute numbers need calibration.",
+  "results": [
+    {"hardware": "1x H100 SXM",  "step_ms": 173.0, "tps": 47341, "peak_mem_gb": 16.88, "run_id": "obuka-fp8-1xh100-c0c5e805"},
+    {"hardware": "1x A100 SXM4", "step_ms": 328.3, "tps": 24952, "peak_mem_gb": 16.83, "run_id": "obuka-baseline-calibration-68e7b896"},
+    {"hardware": "1x RTX 4090",  "step_ms": 443.6, "tps": 18469, "peak_mem_gb": 16.83, "run_id": "obuka-baseline-calibration-810ce0fb"},
+    {"hardware": "1x RTX A6000", "step_ms": 780.0, "tps": 10502, "peak_mem_gb": 16.83, "run_id": "obuka-baseline-calibration-7fc4f868"}
+  ],
+  "scaling_relative_to_h100": {
+    "1xH100":  1.0,
+    "1xA100":  0.527,
+    "1xRTX4090": 0.390,
+    "1xRTXA6000": 0.222
+  },
+  "cost_per_million_tokens_usd": {
+    "1xH100":  0.011,
+    "1xA100":  0.0079,
+    "1xRTX4090": 0.0060,
+    "1xRTXA6000": 0.011
+  }
+}

@@ -1,0 +1,45 @@
+# Fresh-clone CPU quickstart test, 2026-12-17T02:06:09Z, commit 3bbf101 + scripts/doctor.sh from the working tree
+Rust (pinned in rust-toolchain.toml: 1.100.1):
+  cargo        cargo 1.100.1 (3acc79c0c 2026-11-05)
+  rustc        rustc 1.100.1 (20ddd0171 2026-11-25)
+Build libraries (coordinator/agent; not needed for gpu-aware-sim):
+  pkg-config   2.5.1
+  cmake        cmake version 4.2.3
+  openssl      3.5.5
+  libclang     /usr/lib/llvm-21/lib/libclang-21.so.1
+Python (SDK and bench harness; optional):
+  python3      Python 3.14.4
+  uv           uv 0.12.5 (x86_64-unknown-linux-musl)
+Toolchain OK.
+doctor exit 0
+warning: unused field `repository` in `workspace.package`
+  --> Cargo.toml:22:1
+   |
+22 | repository = "https://github.com/skelf-labs/obuka"
+   | ^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_package_fields` is set to `warn` by default
+help: consider removing the field `workspace.package.repository`
+warning: unused build dependency `tonic-build`
+  --> crates/coordinator/Cargo.toml:76:1
+   |
+76 | tonic-build = "0.12"
+   | ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `tonic-build`
+arm,fp8,ago,tac,collective,bucket_mb,compute_ms,comm_ms,exposed_comm_ms,step_ms,tokens_per_sec,speedup_vs_baseline
+baseline,false,false,false,flat_ring,25.0,64.543,206.010,206.010,270.553,1937838.2,1.0000
+tac,false,false,true,hierarchical,25.0,64.543,33.043,33.043,97.586,5372566.1,2.7725
+ago,false,true,false,flat_ring,250.0,64.543,230.510,165.967,230.510,2274464.7,1.1737
+fp8,true,false,false,flat_ring,25.0,39.868,103.635,103.635,143.503,3653503.7,1.8854
+tac+ago,false,true,true,hierarchical,250.0,64.543,36.847,3.350,67.893,7722297.0,3.9850
+tac+fp8,true,false,true,hierarchical,25.0,39.868,16.613,16.613,56.480,9282661.8,4.7902
+ago+fp8,true,true,false,flat_ring,250.0,39.868,125.733,85.865,125.733,4169852.0,2.1518
+all-independent,true,true,true,hierarchical,250.0,39.868,20.098,3.350,43.218,12131376.8,6.2603
+all-joint,true,true,true,hierarchical,16.0,39.868,32.162,0.392,40.260,13022547.5,6.7201
+
+real	0m29.821s
+user	0m24.610s
+sys	0m1.644s
+sim exit 0

@@ -67,7 +67,7 @@ at boot.
 
 ## What we tested live and what's still hypothetical
 
-| Tested live (with results in `obuka-paper/results/measured/`) | Hypothetical (cost-model projection only) |
+| Tested live (single runs; results in [`receipts/measured/`](../receipts/measured/)) | Hypothetical (cost-model projection only) |
 |---|---|
 | Single-node baseline on H100 / A100 / RTX 4090 / RTX A6000 | Multi-node hierarchical TAC over fat-tree |
 | 1×H100 FP8 with full Q/K/V coverage (144 layers, 1.16× speedup) | 64-GPU and 256-GPU scaling beyond the 8-GPU anchor |

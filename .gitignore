@@ -105,3 +105,6 @@ core.*
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# Receipts (CI and synthesis logs) are committed on purpose
+!receipts/**/*.log

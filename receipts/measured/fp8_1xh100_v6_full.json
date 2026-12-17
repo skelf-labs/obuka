@@ -1,0 +1,17 @@
+{
+  "experiment": "fp8-1xh100-full-coverage",
+  "run_id": "obuka-fp8-1xh100-c0c5e805",
+  "date": "2026-06-11",
+  "hardware": "1x H100 SXM (vast.ai)",
+  "image": "nvcr.io/nvidia/pytorch:24.07-py3",
+  "model": "gpt-350m with EXPLICIT Q/K/V projections (4 attn Linears + 2 MLP Linears per block)",
+  "fp8_swap_target_count": 144,
+  "arms": [
+    {"name": "baseline", "step_ms": 173.04, "tps": 47340.5, "peak_mem_gb": 16.88, "final_loss": 0.3773},
+    {"name": "fp8", "fp8_layers_swapped": 144, "step_ms": 149.50, "tps": 54794.3, "peak_mem_gb": 14.46, "final_loss": 0.3448}
+  ],
+  "speedup_fp8_vs_baseline": 1.158,
+  "memory_reduction": 0.143,
+  "simulator_predicted_speedup": 1.62,
+  "interpretation": "Full nn.Linear coverage (144 layers including Q/K/V/out_proj/MLP) yields 1.16x speedup vs partial coverage (72 layers, MLPs only) which yielded 1.10x. The increment from full vs partial validates the cost model's structural prediction that FP8 speedup scales with coverage; the absolute multiplier (~1.16 vs 1.62 predicted) reveals overheads the model doesn't price: FP8 per-tensor amax/scale bookkeeping, non-GEMM compute (LayerNorm/GELU/residual), and BF16 FlashAttention math (Q*K^T and AV remain BF16 inside SDPA — we swap the projections, not the attention math itself). Memory savings track: 13.3% partial -> 14.3% full."
+}

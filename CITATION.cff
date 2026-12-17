@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use obuka, please cite it as below."
+title: "obuka: co-tuning collective topology, gradient overlap and FP8 precision for PyTorch training"
+type: software
+authors:
+  - name: "the Skelf Labs contributors"
+repository-code: "https://github.com/skelf-labs/obuka"
+license: MIT
+version: "0.1.0"
+keywords:
+  - distributed-training
+  - pytorch
+  - fp8
+  - nccl
+  - gpu

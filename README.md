@@ -2,15 +2,25 @@
 
 [![CI](https://github.com/skelf-labs/obuka/actions/workflows/ci.yml/badge.svg)](https://github.com/skelf-labs/obuka/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/rust-1.100.1-orange.svg)](rust-toolchain.toml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org/)
+
+Makes multi-GPU PyTorch training faster and lighter on memory without changing model code.
 
 **obuka** is a control plane that co-tunes three knobs PyTorch DDP/FSDP users
 normally tune in isolation — collective topology, gradient overlap, and FP8
 precision — and pushes the resulting plan to a Python SDK that wraps the
 training loop. Drop-in: no model code changes, no framework migration.
 
+## Headline result
+
+**2.51× training throughput and −20% peak memory** on 8× RTX 4090 (PCIe), gpt-350m, with all three features on (TAC + AGO + FP8, independent planning) against plain PyTorch DDP: 300.0 ms vs 753.0 ms per step. Receipt: [`receipts/measured/superadd_8x4090.json`](receipts/measured/superadd_8x4090.json).
+
+**This is one run per arm (n = 1), on a rented shared host, and our own docs measure ±10–30% step-time noise on such hosts.** There is no repeat run, no no-op control (SDK attached, features off) and no single-feature arm on this host, so the 2.51× cannot yet be attributed to any one feature. The same three features under the joint planner, run once on a different host, measured 0.70×. Treat 2.51× as a single observation, not an expected speedup.
+
 ## What we have measured
+
+Every row is **one run per arm**. Step-time noise on these rented hosts is ±10–30% ([compatibility](docs/compatibility.md#known-limitations)), so the 1.16× is inside the noise band until it is repeated.
 
 | Setup | Arm | Step time | Throughput | Peak mem | Speedup |
 |---|---|---:|---:|---:|---:|
@@ -19,15 +29,46 @@ training loop. Drop-in: no model code changes, no framework migration.
 | 8× RTX 4090 (PCIe), gpt-350m | baseline | 753.0 ms | 87\,033 tok/s | 18.04 GB | 1.00× |
 | 8× RTX 4090 (PCIe), gpt-350m | **+TAC +AGO +FP8** | 300.0 ms | 218\,427 tok/s | 14.43 GB | **2.51×, −20% memory** |
 
-Raw run JSON (with run IDs you can re-pull from object storage):
-[`obuka-paper/results/measured/`](https://github.com/sarkar-dipankar/obuka-paper/tree/master/results/measured).
-Reproduce with `obuka-bench run bench/experiments/<file>.yaml --live …`.
+Raw run JSON (with run IDs you can re-pull from object storage) is in
+[`receipts/measured/`](receipts/measured/), copied with SHA256s and provenance from
+the paper repo ([`receipts/SOURCES.md`](receipts/SOURCES.md)). Every number is in
+[CLAIMS.md](CLAIMS.md). Reproduce with `obuka-bench run bench/experiments/<file>.yaml --live …`
+(needs rented GPUs).
 
-**At larger scale**, the cost-model shared by the joint planner and the
+**At larger scale** (a projection, not a measurement), the cost-model shared by the joint planner and the
 `gpu-aware-sim` binary projects a 6.72× super-additive speedup on a 64-GPU /
 2× oversubscribed cluster (baseline → all-joint). We have not rented
 infrastructure of that scale; reproduce the projection with
-`gpu-aware-sim ablation --nodes 8 --oversub 2 --params 1.3e9`.
+`gpu-aware-sim ablation --nodes 8 --oversub 2 --params 1.3e9`
+([local re-run](receipts/sim-projection/ablation_64gpu_oversub2.local-3bbf101.csv) matches the archived projection).
+
+## Try it on a CPU (no GPU needed)
+
+```bash
+git clone https://github.com/skelf-labs/obuka.git && cd obuka
+./scripts/doctor.sh                       # checks Rust, cargo, and the build libraries
+cargo run --release -p gpu-aware-sim -- ablation --nodes 8 --oversub 2 --params 1.3e9
+```
+
+The last command prints the cost model's projected speedup for each feature combination
+on a 64-GPU, 2× oversubscribed cluster (all-joint: 6.72×). These are projections, not
+measurements.
+
+## What doesn't work yet
+
+- **The headline speedups are single runs.** Each arm ran once (`seeds: [0]`) on shared vast.ai hosts with ±10–30% step-time noise. The 1.16× FP8 win on 1× H100 is inside that band. No arm has a repeat, a spread, or a no-op control.
+- **The 2.51× is not attributed.** There are no single-feature arms on the 8× RTX 4090 host. The paper notes call it "dominated by FP8", but FP8 alone measured 1.16× on an H100, so that attribution is a hypothesis.
+- **The joint planner has not shown a win.** Its only live run measured 0.70× (1077.8 ms/step, final loss 1.20) on a different host from the 2.51× run. It also uses a default 1.3 B-parameter profile because `bench/runner.py` does not push the real model size, and the bucket list it delivers to the SDK is empty.
+- **AGO alone gave no speedup** on 2× RTX 3090 PCIe (0.996×, a null result).
+- **AMD FP8 is simulated.** `python/gpu_aware/fp8.py:_apply_amd_fp8` clamps to the E4M3 range in full precision; it gives no speedup. FP8 is real only on NVIDIA Ada/Hopper via Transformer Engine.
+- **FSDP overlap is a no-op** (`configure_fsdp_overlap` is `pass`); AGO helps DDP only.
+- **`nn.MultiheadAttention` blocks FP8 on Q/K/V**: its fused projection is a `Parameter`, not a `Linear`.
+- **No multi-node run.** The bench harness provisions single-node hosts only; every multi-node and 64-GPU number is a cost-model projection.
+- **Security defaults:** plan-signing keys are stored unencrypted, and the HTTP write API is unauthenticated unless `coordinator.api_key` is set.
+- **The runs are not tied to a commit.** The receipts predate this repo's move to Skelf Labs and do not record the obuka commit used; the NGC image is pinned by tag, not digest.
+- **CI on GitHub** is blocked for private repos by org billing; the latest full run is local: [`receipts/ci/2026-12-17-3bbf101.log`](receipts/ci/2026-12-17-3bbf101.log).
+
+Full list: [docs/compatibility.md, Known limitations](docs/compatibility.md#known-limitations).
 
 ## Where obuka fits commercially
 
@@ -63,7 +104,7 @@ see [Getting help](documentation/docs/adoption/getting-help.md).
 ### Prerequisites
 
 - Linux (Ubuntu 20.04+ or RHEL 8+)
-- For building from source: Rust **stable** + `libclang-dev libssl-dev pkg-config cmake`
+- For building from source: Rust **1.100.1** (pinned in `rust-toolchain.toml`) + `libclang-dev libssl-dev pkg-config cmake`; `./scripts/doctor.sh` checks them
 - For real GPU runs: NVIDIA GPUs with drivers 525+ and CUDA 12.4+
 - For **FP8** specifically: Ada Lovelace (RTX 4090, L40, …) or Hopper (H100) GPUs — anything below SM 8.9 will be auto-detected and FP8 is skipped cleanly. See [docs/compatibility.md](docs/compatibility.md) for the full hardware/image/distributed-config matrix.
 
@@ -189,26 +230,29 @@ cargo test -- --nocapture
 - 5 end-to-end training simulation tests
 - 15 HTTP API tests
 
-## Project Structure
+## Repo map
 
-```
-obuka/
-├── crates/
-│   ├── coordinator/     # Coordinator binary and libraries
-│   ├── agent/           # Agent binary and FFI server
-│   ├── common/          # Shared types and utilities
-│   └── protocol/        # NNG protocol messages and plans
-├── python/              # Python SDK
-├── dashboard/           # Vue.js monitoring dashboard
-├── tests/               # Integration tests
-│   ├── common/          # Test utilities
-│   ├── agent_coordinator_test.rs
-│   ├── ffi_test.rs
-│   ├── e2e_test.rs
-│   └── integration_test.rs
-├── docs/                # Documentation
-└── examples/            # Example configurations
-```
+| Path | What it is |
+|---|---|
+| `crates/coordinator/` | Coordinator binary: Raft consensus, planners (TAC, AGO, FP8, joint), HTTP API, embedded dashboard |
+| `crates/agent/` | Per-node agent binary: GPU discovery, NNG link to the coordinator, IPC server for the SDK |
+| `crates/common/`, `crates/protocol/` | Shared types and config; NNG protocol messages and plans |
+| `crates/costmodel/` | Analytical step-time model shared by the joint planner and the simulator |
+| `crates/sim/` | `gpu-aware-sim`: CPU-only sweep simulator that produces the projections |
+| `python/` | Python SDK (`gpu_aware`) that wraps the training loop; `uv.lock` pins its dependencies |
+| `bench/` | `obuka-bench`: rented-GPU benchmark harness and `experiments/*.yaml` that produced the receipts; `uv.lock` |
+| `tests/` | Rust integration tests that start real coordinator and agent binaries |
+| `dashboard/` | Vue.js monitoring dashboard (built into the coordinator) |
+| `docs/` | Design, operations and compatibility docs |
+| `documentation/` | MkDocs site, including the measured-results ledger |
+| `deploy/` | Helm chart, Kubernetes manifests, Prometheus config |
+| `scripts/` | `doctor.sh` (toolchain check), TLS cert generation, local Raft-cluster test |
+| `examples/` | Example training scripts using the SDK |
+| `receipts/` | Measured run JSON, simulator projections, local CI logs, provenance and SHA256s |
+| `Dockerfile`, `docker-compose.yml` | Container build and local stack |
+| `CLAIMS.md` | Every number in the README and docs, with evidence |
+| `CITATION.cff` | How to cite this repo |
+| `rust-toolchain.toml`, `Cargo.lock` | Pinned Rust 1.100.1 and locked Rust dependencies |
 
 ## Documentation
 
@@ -243,7 +287,7 @@ Automatically aligns communication patterns with real cluster topology to elimin
 Overlaps reduce-scatter/all-gather with backprop and optimizer steps to maximize GPU utilization and hide communication latency.
 
 ### Unified FP8 Precision
-Standardizes safe FP8 usage across vendors with automated calibration, fallbacks, and numerics guardrails.
+Standardizes safe FP8 usage with automated calibration, fallbacks, and numerics guardrails. Real FP8 compute runs on NVIDIA Ada/Hopper via Transformer Engine; the AMD path is simulated in full precision (no speedup yet).
 
 ## Contributing
 
@@ -257,9 +301,15 @@ Standardizes safe FP8 usage across vendors with automated calibration, fallbacks
 - Validate FP8 numerics on a 1–7B reference model
 - File issues when new vendor kernels or topologies appear
 
+## Reproducibility pins
+
+- Rust 1.100.1 (`rust-toolchain.toml`, also used by CI); Rust dependencies locked in `Cargo.lock`; Python dependencies locked in `python/uv.lock` and `bench/uv.lock`.
+- Benchmark image: NGC `nvcr.io/nvidia/pytorch:24.07-py3`, pinned by tag only (no digest recorded for the 2026-06-11 runs).
+- Seeds: the experiment YAMLs behind the receipts use `seeds: [0]` (one run per arm); `ablation_8xh100.yaml` lists `[0, 1, 2]` but has not been run live.
+
 ## License
 
-MIT
+MIT. Cite with [CITATION.cff](CITATION.cff). obuka is a Skelf Labs project.
 
 ---
 

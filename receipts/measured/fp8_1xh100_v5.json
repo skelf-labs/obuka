@@ -1,0 +1,42 @@
+{
+  "experiment": "fp8-1xh100",
+  "run_id": "obuka-fp8-1xh100-3ab24022",
+  "date": "2026-06-11",
+  "hardware": "1x H100 SXM (vast.ai)",
+  "image": "nvcr.io/nvidia/pytorch:24.07-py3 (FlashAttention, tuned cuBLAS/cuDNN, TE pre-installed)",
+  "model": "gpt-350m (24 decoder blocks, 1024 hidden, batch 8, seq 1024)",
+  "steps": 100,
+  "warmup_steps": 10,
+  "arms": [
+    {
+      "name": "baseline",
+      "features": [],
+      "avg_step_time_s": 0.19417459058879305,
+      "tokens_per_sec": 42188.83621775386,
+      "peak_mem_gb": 19.30,
+      "final_loss": 0.6541
+    },
+    {
+      "name": "fp8",
+      "features": ["fp8"],
+      "fp8_layers_swapped": 72,
+      "fp8_recipe_present": true,
+      "avg_step_time_s": 0.17639467870046954,
+      "tokens_per_sec": 46441.31025012714,
+      "peak_mem_gb": 16.74,
+      "final_loss": 0.5224
+    }
+  ],
+  "headline": {
+    "speedup_fp8_vs_baseline": 1.101,
+    "memory_reduction": 0.133,
+    "simulator_predicted_speedup": 1.62,
+    "ratio_measured_to_predicted": 0.68
+  },
+  "interpretation": "Real FP8 measurement on H100 SXM shows 10.1% speedup and 13.3% memory reduction. The simulator predicted 1.62x because it assumed FP8 covers all GEMM compute (f_gemm=0.85), but our runner's nn.MultiheadAttention has its QKV projection as a Parameter (not nn.Linear), so only MLPs (~50% of GEMMs) get swapped to te.Linear. Effective FP8 coverage is thus closer to half. Adjusting the predicted speedup for half coverage yields ~1.31x, still above measured 1.10x; the remaining gap is FP8 scaling overhead (per-tensor amax tracking + delayed scaling). For the paper, the calibrated simulator constants should be (effective_fp8_fraction, fp8_overhead_factor) = (0.5, 0.85), which gives 1.10x matching measurement.",
+  "diagnostics_that_unlocked_this": [
+    "fp8_layers_swapped telemetry in result.json (previously had no way to tell if FP8 actually engaged)",
+    "Two-pass wrap_model: collect targets first, then mutate (the original loop modified the tree during named_modules() iteration)",
+    "NGC PyTorch image (nvcr.io/nvidia/pytorch:24.07-py3) so TE is pre-installed and tested -- pip install transformer-engine from source on pytorch/pytorch fails fast"
+  ]
+}
