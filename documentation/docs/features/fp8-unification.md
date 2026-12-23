@@ -1,6 +1,12 @@
 # FP8 Unification
 
-Vendor-agnostic FP8 execution layer with automated calibration and reliable fallbacks.
+FP8 execution layer with automated calibration and reliable fallbacks.
+
+!!! note "Vendor support today"
+    Real FP8 compute runs only on NVIDIA Ada/Hopper through Transformer
+    Engine. The AMD path is simulated in full precision and gives no speedup,
+    and there is no Intel path yet. Cross-vendor portability below is a design
+    goal, not a shipped capability.
 
 ## Overview
 
@@ -41,14 +47,14 @@ A single Python API with:
 - Automated calibration observers
 - Coordinator-managed scaling policies
 - Automatic BF16 fallback on anomalies
-- Cross-vendor portability
+- Cross-vendor portability (design goal; NVIDIA only today)
 
 ## Design Principles
 
 | Principle | Implementation |
 |-----------|----------------|
 | **Safety-first** | FP8 activations & weights, BF16 gradients; auto-fallback |
-| **Portability** | Single API across NVIDIA, AMD, Intel |
+| **Portability** | Single API designed for NVIDIA, AMD, Intel (only NVIDIA runs real FP8 today) |
 | **Observability** | Calibration artifacts, overflow counters, comparison metrics |
 
 ## Architecture

@@ -13,8 +13,10 @@ obuka is pre-1.0. Only the latest tagged release receives security fixes.
 
 **Do not open a public GitHub issue for security problems.**
 
-Email **security@obuka.dev** (or `me@dipankar.name` until a project domain is
-set up) with:
+Report it privately through GitHub's private vulnerability reporting: go to the
+[Security tab](https://github.com/skelf-labs/obuka/security) and choose
+**Report a vulnerability**, or open
+<https://github.com/skelf-labs/obuka/security/advisories/new> directly. Include:
 
 - A description of the vulnerability and its impact
 - Steps to reproduce (smallest viable PoC; please don't run live exploits

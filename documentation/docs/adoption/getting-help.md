@@ -10,7 +10,7 @@ For bugs, feature requests, integration questions, and general "is this
 the right tool?" — open an issue at
 [github.com/skelf-labs/obuka/issues](https://github.com/skelf-labs/obuka/issues).
 
-The bug-report template (`.github/ISSUE_TEMPLATE/bug_report.md`) asks
+The bug-report form (`.github/ISSUE_TEMPLATE/bug_report.yml`) asks
 for the right shape of context up-front:
 
 - `obuka` commit / tag (`git rev-parse HEAD`)
@@ -20,8 +20,8 @@ for the right shape of context up-front:
 - The `nvidia-smi` output + image + PyTorch version for compatibility
   questions
 
-For broader design or scoping discussions, GitHub Discussions is set up
-on the same repo.
+For broader design or scoping discussions, open an issue with the
+`question` label.
 
 ### What turn-around looks like
 
@@ -33,8 +33,9 @@ longer.
 
 [`SECURITY.md`](https://github.com/skelf-labs/obuka/blob/main/SECURITY.md)
 has the disclosure process. **Do not** open public issues for
-vulnerabilities. Email `me@dipankar.name`. Acknowledgement within 72
-hours, status within 7 days, fix within 30 days for high-severity issues.
+vulnerabilities. Report them through
+[GitHub private vulnerability reporting](https://github.com/skelf-labs/obuka/security/advisories/new).
+Acknowledgement within 72 hours, status within 7 days, fix within 30 days for high-severity issues.
 
 ## Paid consulting
 
@@ -90,9 +91,9 @@ cluster.
 
 ### Contact
 
-`me@dipankar.name` — the same address as
-[`SECURITY.md`](https://github.com/skelf-labs/obuka/blob/main/SECURITY.md).
-Lead with the scope you have in mind (one of the four above is best),
+Open an issue titled `Consulting: <scope>` with the `question` label, or
+contact [Skelf Labs](https://github.com/skelf-labs) on GitHub. Keep anything
+confidential out of the issue; we will move to a private channel. Lead with the scope you have in mind (one of the four above is best),
 a one-paragraph description of your cluster + workload, and a
 preferred timeline. Replies within 3 business days.
 

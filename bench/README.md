@@ -68,5 +68,5 @@ package ──> upload bundle ──> [per arm] pick cheapest offer ──> budg
    │                       onstart.sh: build obuka, run runner.py, upload results+done
    │                                            │
    ▼                                            ▼
-analysis (../obuka-paper) <── results <── poll for done ──> destroy instance
+analysis (offline)       <── results <── poll for done ──> destroy instance
 ```

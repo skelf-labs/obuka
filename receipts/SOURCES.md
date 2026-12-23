@@ -2,11 +2,11 @@
 
 ## `measured/` and `sim-projection/*.json`
 
-Copied unchanged on 2026-12-17 from the paper repository, which is private and outside the skelf-labs organisation, so readers of this repo could not check the headline before.
+Copied unchanged on 2026-12-17 from the original run archive, a non-public research workspace where the result summaries were written on 2026-06-13. They are committed here so that every number obuka cites can be checked from this repository alone.
 
-- Source: `github.com/sarkar-dipankar/obuka-paper`, branch `master`, commit `ad1abddc227433e236a09a648cb6cc8005ba1587` (2026-06-13), paths `results/measured/*.json` and `results/sim-projection/*.json`. Every file was last changed in that commit.
-- Method: read-only `gh api repos/sarkar-dipankar/obuka-paper/contents/<path>?ref=<commit>` with the raw media type. Nothing in the source repo was changed.
-- Integrity: SHA256 of each file is in [`SHA256SUMS`](SHA256SUMS) (`sha256sum -c SHA256SUMS` from this directory). The hashes match the bytes served by the source repo at that commit.
+- Source: the archive's `results/measured/*.json` and `results/sim-projection/*.json`, all at the same archive commit (2026-06-13). The files were copied byte for byte; nothing was edited.
+- Integrity: SHA256 of each file is in [`SHA256SUMS`](SHA256SUMS) (`sha256sum -c SHA256SUMS` from this directory). The hashes match the source bytes at that commit.
+- Some JSON fields (for example `interpretation`) are free-text notes written at the time of the run. Where they disagree with [`CLAIMS.md`](../CLAIMS.md) or the README's "What doesn't work yet", the ledger is the current reading.
 - The runs themselves (2026-06-11) were made with `obuka-bench run bench/experiments/<file>.yaml --live` on rented vast.ai hosts, in the NGC image `nvcr.io/nvidia/pytorch:24.07-py3` (pinned by tag, not by digest). The obuka commit used for each run is **not recorded** in the JSON files; the runs predate the move to this organisation. Raw per-run `result.json` files went to object storage under the run IDs inside each JSON; they are not in git.
 
 | File | Experiment | Runs per arm |

@@ -22,11 +22,10 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 COPY tests/ tests/
 
-# The coordinator embeds dashboard/dist/ via rust-embed at build time; ship a
-# placeholder so the build succeeds without the Vue bundle. Operators who want
-# the real dashboard rebuild this image with the bundle in place.
-RUN mkdir -p dashboard/dist && \
-    printf '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
+# The coordinator embeds dashboard/dist/ via rust-embed at build time if it
+# exists (allow_missing); without it the coordinator serves a built-in fallback
+# page. Operators who want the full Vue dashboard build it first
+# (`cd dashboard && npm ci && npm run build`) and copy it in here.
 
 # The root Cargo.toml is a virtual-workspace-with-root-package; the three
 # release binaries live in workspace members, so `--bin <name>` alone fails

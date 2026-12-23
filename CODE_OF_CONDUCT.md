@@ -42,7 +42,9 @@ Examples of unacceptable behaviour:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behaviour may be
-reported to the project maintainers at **me@dipankar.name**. All complaints
+reported to the project maintainers privately through
+[GitHub private reporting](https://github.com/skelf-labs/obuka/security/advisories/new)
+on this repository, or by contacting the maintainers on GitHub. All complaints
 will be reviewed and investigated promptly and fairly. The project team is
 obligated to respect the privacy and security of the reporter of any
 incident.

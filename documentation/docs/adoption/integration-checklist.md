@@ -36,7 +36,6 @@ GPUs needed.
 ```bash
 git clone https://github.com/skelf-labs/obuka.git && cd obuka
 sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
-mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
 
 # Build everything (~5 min on 8 cores)
 cargo build --release --workspace

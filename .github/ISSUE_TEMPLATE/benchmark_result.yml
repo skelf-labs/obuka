@@ -1,0 +1,42 @@
+name: Benchmark result
+description: Report a measured run (speedup, null result or regression) so it can be added to CLAIMS.md
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Null results and slowdowns are as welcome as wins. Please attach the run JSON; numbers without a file cannot go into [CLAIMS.md](https://github.com/skelf-labs/obuka/blob/main/CLAIMS.md).
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      placeholder: e.g. 8x RTX 4090 PCIe, shared host / dedicated
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: obuka commit
+      placeholder: output of `git rev-parse HEAD`
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and experiment YAML
+      description: The exact `obuka-bench run ...` command and the YAML (or its path at that commit).
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Result
+      description: Per arm, the step time, tokens/s, peak memory and final loss, plus the number of seeds and the spread.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Run files
+      description: Attach or link the result JSON.

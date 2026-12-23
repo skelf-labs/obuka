@@ -1,9 +1,11 @@
 name: Release
 
-# Build and publish multi-arch container images for the coordinator, agent,
-# and simulator binaries on every tag push (e.g. `v0.1.0`). Images are
-# pushed to GitHub Container Registry (ghcr.io) and inherit the repository's
-# visibility, so anyone can `docker pull ghcr.io/<owner>/obuka-{coordinator,agent,sim}:vX.Y.Z`.
+# On every tag push (e.g. `v0.1.1`) this builds the release binaries as a
+# workflow artifact. Container images for the coordinator, agent and simulator
+# are published to GitHub Container Registry (ghcr.io) only when a maintainer
+# runs this workflow by hand (workflow_dispatch), so tagging a GitHub release
+# never pushes images by itself. Published images can be pulled with
+# `docker pull ghcr.io/<owner>/obuka-{coordinator,agent,sim}:vX.Y.Z`.
 
 on:
   push:
@@ -19,20 +21,24 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAMESPACE: ${{ github.repository }}
 
+permissions:
+  contents: read
+
 jobs:
   binaries:
     name: Build release binaries
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1  # keep in step with rust-toolchain.toml
       - run: |
           sudo apt-get update
           sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
-      - run: |
-          mkdir -p dashboard/dist
-          printf '<!doctype html>placeholder' > dashboard/dist/index.html
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -40,9 +46,9 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
       - run: cargo build --release --workspace
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: obuka-binaries-${{ github.ref_name }}
+          name: obuka-binaries-${{ inputs.tag || github.ref_name }}
           path: |
             target/release/gpu-aware-coordinator
             target/release/gpu-aware-agent
@@ -52,6 +58,8 @@ jobs:
 
   images:
     name: Build & publish images (${{ matrix.target }})
+    # Only on a manual run: a tag push alone never publishes images.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -62,24 +70,26 @@ jobs:
         # Each matches a stage in the multi-stage Dockerfile.
         target: [coordinator, agent, sim]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         id: meta
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}-${{ matrix.target }}
           tags: |
-            type=ref,event=tag
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ inputs.tag }}
+            type=semver,pattern={{version}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
             type=raw,value=latest,enable={{is_default_branch}}
-      - uses: docker/build-push-action@v5
+      - uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: .
           target: ${{ matrix.target }}

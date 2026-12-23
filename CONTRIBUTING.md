@@ -3,6 +3,20 @@
 Thanks for your interest. This document is the short version of how the project
 is built, tested, and how to land a change cleanly.
 
+## Where to start
+
+- Browse the [good first issues](https://github.com/skelf-labs/obuka/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+  Each one names the files and lines at a commit, what "done" looks like, and a
+  size (S/M/L). None of them needs a GPU.
+- Comment on an issue to claim it; it's yours. If you get stuck, say so in the
+  issue and we will help.
+- The research reruns (repeat seeds, no-op controls, single-feature arms) are
+  labelled `help wanted` and `benchmark`. They need rented GPUs; read
+  [CLAIMS.md](CLAIMS.md) and `bench/README.md` first, and open the issue
+  before spending money so the run plan can be agreed.
+- Every change that a user could notice gets a line in
+  [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`.
+
 ## Repository layout
 
 ```
@@ -14,7 +28,8 @@ crates/
   costmodel/     shared analytical step-time model (the planner ↔ simulator SOT)
   sim/           discrete sweep simulator (binary)
 python/          Python SDK that wraps coordinator/agent plans for PyTorch DDP/FSDP
-bench/           vast.ai + S3 experiment harness
+bench/           vast.ai + S3 experiment harness (rented GPUs)
+receipts/        measured run JSON, simulator projections, CI logs, SHA256s
 dashboard/       Vue dashboard (optional; coordinator embeds the built dist/)
 tests/           integration + e2e + load tests
 docs/            design docs, deployment, security, troubleshooting
@@ -25,15 +40,17 @@ documentation/   the docs site (mkdocs-material)
 ## Local development
 
 You need:
-- Rust **stable** (`rustup toolchain install stable`)
+- Rust **1.100.1**, pinned in `rust-toolchain.toml` (rustup installs it on first `cargo` run)
 - Python ≥ 3.10
 - Linux build deps: `libclang-dev libssl-dev pkg-config cmake`
 
 ```bash
 # One-time
 sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
-mkdir -p dashboard/dist  # rust-embed needs the folder to exist; a placeholder is enough
-echo '<!doctype html>' > dashboard/dist/index.html
+./scripts/doctor.sh           # checks the toolchain and build libraries
+# Optional: build the Vue dashboard so the coordinator embeds it. Without
+# dashboard/dist the coordinator serves a built-in fallback page.
+# (cd dashboard && npm ci && npm run build)
 
 # Build + test the whole workspace
 cargo fmt --all --check       # style

@@ -7,6 +7,59 @@ reaches 1.0.
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-23
+
+The public-release cleanup. No feature was removed; the measured numbers are
+unchanged, but every one now links to a file in this repository and carries
+its caveats.
+
+### Added
+- `receipts/`: the run JSON behind every measured number (2.51×, 1.16×,
+  1.10×, the 0.70× joint-planner arm and the 0.996× AGO null result), the
+  simulator projections, local CI replay logs, `SHA256SUMS` and provenance
+  (`receipts/SOURCES.md`). A fresh `gpu-aware-sim` run reproduces the 6.72×
+  projection exactly.
+- `CLAIMS.md`: every number in the README and docs with its evidence file,
+  command, commit and hardware, including design targets marked as never
+  measured.
+- README "What doesn't work yet": single runs (n = 1 per arm) on hosts with
+  ±10–30% step-time noise, the unattributed 2.51×, the 0.70× joint-planner
+  run, the 0.996× AGO null result, simulated AMD FP8, FSDP overlap being a
+  no-op, no multi-node run, and security defaults.
+- A three-command CPU quickstart (`scripts/doctor.sh`, then `gpu-aware-sim`).
+- `CITATION.cff`, `rust-toolchain.toml` (Rust 1.100.1), `uv.lock` for
+  `python/` and `bench/`, a Scorecard workflow, issue forms (bug, feature,
+  benchmark result) and a "Where to start" section in `CONTRIBUTING.md`.
+- Logo (`docs/assets/logo.svg`) and Skelf Labs branding in the README.
+
+### Changed
+- A fresh clone builds without the `dashboard/dist` placeholder: the
+  coordinator embeds the dashboard with `rust-embed`'s `allow_missing` and
+  serves its built-in fallback page when the Vue bundle is not built. CI,
+  the Dockerfile and the docs no longer create a placeholder.
+- The release workflow builds binaries on a tag push and publishes container
+  images only when run by hand, so a GitHub release never pushes images by
+  itself. All workflow actions are pinned to full commit SHAs.
+- FP8 docs no longer claim cross-vendor support: real FP8 runs only on NVIDIA
+  Ada/Hopper; the AMD path is simulated with no speedup and there is no
+  Intel path.
+- Security reports and code-of-conduct reports go through GitHub private
+  vulnerability reporting instead of email.
+- Copyright is "the Skelf Labs contributors"; version 0.1.1 across the Rust
+  workspace, the Python SDK, the Helm chart and `CITATION.cff`.
+
+### Fixed
+- Flaky integration tests: the tests wait for a Raft leader and retry
+  coordinator startup when the port is taken.
+- With a placeholder `dashboard/dist/index.html` the coordinator used to
+  serve an empty page instead of its fallback dashboard.
+- Clippy lints new in Rust 1.100, ruff errors in the Python SDK, and a CI
+  workflow that did not parse.
+
+### Security
+- `cargo update` clears 11 of 13 RustSec advisories in the locked
+  dependencies. Dependabot opens grouped monthly updates.
+
 ## [0.1.0] — 2026-06-11
 
 First public release. Establishes the obuka coordinator + agent + Python

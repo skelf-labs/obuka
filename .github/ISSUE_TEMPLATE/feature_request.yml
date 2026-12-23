@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose something obuka should do that it doesn't today
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: The concrete pain you're hitting. "I'm trying to do X and obuka makes it hard because Y" is easier to act on than "it would be nice if".
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: A sketch of the change (APIs, config, behaviour).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: What you tried, and why it's not enough.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Who benefits, and a rough sense of how much work this is.

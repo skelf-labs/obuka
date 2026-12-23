@@ -3,7 +3,7 @@
 Primary-source dump of every measurement obuka cites in user-facing docs.
 Each row links to the underlying JSON artefact in this repo's
 [`receipts/measured/`](https://github.com/skelf-labs/obuka/tree/main/receipts/measured),
-copied with SHA256s from the paper repo
+copied with SHA256s from the original run archive
 ([provenance](https://github.com/skelf-labs/obuka/blob/main/receipts/SOURCES.md)).
 The full claim ledger is
 [`CLAIMS.md`](https://github.com/skelf-labs/obuka/blob/main/CLAIMS.md).

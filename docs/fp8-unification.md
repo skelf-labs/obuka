@@ -1,5 +1,7 @@
 # Unified FP8 Precision
 
+> **Status:** this is the design. Real FP8 compute runs only on NVIDIA Ada/Hopper via Transformer Engine; the AMD path is simulated in full precision with no speedup, and the Intel path is not implemented. Measured results: [CLAIMS.md](../CLAIMS.md).
+
 ## Goal
 Deliver a vendor-agnostic FP8 execution layer with automated calibration and reliable fallbacks, providing 10–25 % throughput improvement vs BF16 while keeping accuracy drift within ≤0.1 on long runs.
 

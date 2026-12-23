@@ -29,9 +29,9 @@ INCLUDE = [
     "bench/runner.py",
     "bench/onstart.sh",
     "bench/experiments",
-    # dashboard/dist is gitignored (build output) but the coordinator embeds it
-    # via rust-embed at compile time, so the placeholder must ship in the bundle
-    # or `cargo build --workspace` fails on the instance.
+    # dashboard/dist is gitignored build output. The coordinator embeds it if
+    # present (rust-embed with allow_missing), so ship it when it was built;
+    # build_bundle skips it with a warning when it is absent.
     "dashboard/dist",
     # The workspace-root Cargo.toml is *also* a [package] (gpu-aware-tests)
     # whose only targets live under tests/. Without this, cargo builds on the

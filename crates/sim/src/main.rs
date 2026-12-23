@@ -1,5 +1,5 @@
 //! obuka simulator: sweep the ablation matrix and scaling curves through the
-//! shared [`gpu_aware_costmodel`], emitting CSV/JSON for the paper's analysis.
+//! shared [`gpu_aware_costmodel`], emitting CSV/JSON for analysis.
 //!
 //! Examples:
 //! ```text
@@ -8,7 +8,7 @@
 //! gpu-aware-sim scaling  --max-nodes 64 --oversub 4
 //! ```
 //! The `ablation` output mirrors what `bench/runner.py` produces on real GPUs,
-//! so the same `obuka-paper/analysis/make_figures.py` consumes either source.
+//! so the same analysis scripts can consume either source.
 
 use clap::{Parser, Subcommand};
 use gpu_aware_costmodel::{

@@ -8,8 +8,7 @@ TC=${TC:-1.100.1}
 rc=0
 step() { echo; echo "-- $*"; "$@"; local r=$?; echo "   [exit $r]"; [ $r -eq 0 ] || rc=1; return 0; }
 echo "toolchain: $(rustc +$TC --version) / $(cargo +$TC --version)"
-mkdir -p dashboard/dist
-[ -f dashboard/dist/index.html ] || echo '<!doctype html><body>placeholder</body>' > dashboard/dist/index.html
+# No dashboard/dist placeholder: since 0.1.1 a fresh clone builds without it.
 echo "== job check ==";  step cargo +$TC check --workspace --all-targets
 echo "== job clippy =="; step cargo +$TC clippy --workspace --all-targets -- -D warnings
 echo "== job fmt ==";    step cargo +$TC fmt --all --check

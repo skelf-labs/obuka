@@ -9,10 +9,10 @@ Every number in the README and the measured-results page, with its evidence. Rec
 | Claim | Where | Evidence | Command | Commit | Hardware |
 |---|---|---|---|---|---|
 | **2.51×** throughput, **−20.0%** peak memory: 300.0 ms vs 753.0 ms/step, 218,427 vs 87,033 tok/s, 14.43 vs 18.04 GB | README (Headline, table), measured-results | [`receipts/measured/superadd_8x4090.json`](receipts/measured/superadd_8x4090.json), run `obuka-superadd-8gpu-f63ecc70` | `obuka-bench run bench/experiments/superadd_8gpu.yaml --live` | not recorded | 8× RTX 4090, PCIe, vast.ai shared host |
-| Joint planner, same features: 0.70× (1077.8 ms/step, final loss 1.20), different host | README (Headline, What doesn't work yet), measured-results | same file, run `obuka-superadd-8gpu-joint-03ef733b` | `obuka-bench run bench/experiments/superadd_8gpu_joint_only.yaml --live` | not recorded | 8× RTX 4090, different vast.ai host |
+| Joint planner, same features: 0.70× (1077.8 ms/step, 60,806 tok/s, 17.96 GB, final loss 1.20), different host | README (Headline, table, What doesn't work yet), measured-results | same file, run `obuka-superadd-8gpu-joint-03ef733b` | `obuka-bench run bench/experiments/superadd_8gpu_joint_only.yaml --live` | not recorded | 8× RTX 4090, different vast.ai host |
 | FP8 on 144 Linear layers: **1.16×**, −14.3% memory (149.5 vs 173.0 ms; 54,794 vs 47,341 tok/s; 14.46 vs 16.88 GB) | README table, measured-results, `docs/compatibility.md` | [`receipts/measured/fp8_1xh100_v6_full.json`](receipts/measured/fp8_1xh100_v6_full.json), run `obuka-fp8-1xh100-c0c5e805` | `obuka-bench run bench/experiments/fp8_1xh100.yaml --live` | not recorded | 1× H100 SXM, vast.ai |
 | FP8 on 72 MLP layers: 1.10×, −13.3% memory | measured-results | [`receipts/measured/fp8_1xh100_v5.json`](receipts/measured/fp8_1xh100_v5.json), run `obuka-fp8-1xh100-3ab24022` | same | not recorded | 1× H100 SXM, vast.ai |
-| AGO: 0.996× (null) | README (What doesn't work yet), measured-results | [`receipts/measured/ago_2gpu_rtx3090.json`](receipts/measured/ago_2gpu_rtx3090.json), run `obuka-ago-2gpu-42367689` | `obuka-bench run bench/experiments/ago_2gpu.yaml --live` | not recorded | 2× RTX 3090, PCIe, vast.ai |
+| AGO: 0.996× (null): 1466.0 vs 1460.0 ms/step, 11,176 vs 11,222 tok/s, 20.46 GB both | README (table, What doesn't work yet), measured-results | [`receipts/measured/ago_2gpu_rtx3090.json`](receipts/measured/ago_2gpu_rtx3090.json), run `obuka-ago-2gpu-42367689` | `obuka-bench run bench/experiments/ago_2gpu.yaml --live` | not recorded | 2× RTX 3090, PCIe, vast.ai |
 | Baseline step time: H100 173.0 ms, A100 328.3 ms, RTX 4090 443.6 ms, RTX A6000 780.0 ms; ratios 0.527 / 0.390 / 0.222; cost per million tokens $0.0110 / $0.0079 / $0.0060 / $0.0110 | measured-results | [`receipts/measured/calibration_baseline.json`](receipts/measured/calibration_baseline.json) | `obuka-bench run bench/experiments/baseline_calibration.yaml --live` | not recorded | 1 GPU of each type, vast.ai |
 
 ## Projections (cost model, not measured)
@@ -36,5 +36,7 @@ Every number in the README and the measured-results page, with its evidence. Rec
 | Claim | Where | What it is |
 |---|---|---|
 | ±10–30% step-time noise on shared hosts | README, `docs/compatibility.md` | operator observation; no measurement file |
+| 1.4×–1.7× throughput, 25–40% shorter wall-clock, 30–50% cost savings on 32+ GPUs | `docs/overview.md` | design targets from before any run; never measured |
+| 10–25% FP8 throughput improvement vs BF16 | `docs/fp8-unification.md` | design goal; the measured FP8 numbers are the 1.10× and 1.16× rows above |
 | "~5 min on 8 cores" release build | README (Option B) | rough timing, not recorded |
 | NVIDIA drivers 525+, CUDA 12.4+, SM 8.9+ for FP8 | README (Prerequisites) | requirements |

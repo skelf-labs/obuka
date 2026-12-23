@@ -2,8 +2,8 @@ apiVersion: v2
 name: gpu-aware
 description: GPU-aware training coordinator and agent for distributed ML training
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.1.1
+appVersion: "0.1.1"
 keywords:
   - gpu
   - training
@@ -11,7 +11,7 @@ keywords:
   - ml
   - ai
 maintainers:
-  - name: Dipankar
+  - name: Skelf Labs contributors
     url: https://github.com/skelf-labs/obuka
 sources:
   - https://github.com/skelf-labs/obuka

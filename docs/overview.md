@@ -4,9 +4,9 @@ This repo packages a GPU-aware training stack that boosts throughput and lowers 
 
 1. **Topology-Aware Collectives (TAC)** — align communication patterns with real cluster topology to eliminate cross-switch hot spots.
 2. **Async Gradient Overlap (AGO)** — overlap reduce-scatter / all-gather with backprop and optimizer steps to keep GPUs busy.
-3. **Unified FP8 Precision** — standardize safe FP8 usage across vendors with calibration, fallbacks, and numerics guardrails.
+3. **Unified FP8 Precision** — one FP8 policy with calibration, fallbacks, and numerics guardrails. Real FP8 compute runs only on NVIDIA Ada/Hopper (Transformer Engine) today; the AMD path is simulated in full precision with no speedup, and there is no Intel path yet.
 
-Together these components target **1.4×–1.7× step throughput**, **25–40 % shorter wall-clock**, and **30–50 % training cost savings** when deployed on 32+ GPU clusters running 7 B–100 B parameter models.
+Together these components were designed to target **1.4×–1.7× step throughput**, **25–40 % shorter wall-clock**, and **30–50 % training cost savings** on 32+ GPU clusters running 7 B–100 B parameter models. These are design targets, not measurements: nothing has been run at that scale. For what has been measured (single runs on one to eight GPUs), see [CLAIMS.md](../CLAIMS.md).
 
 ## Objectives
 - Deliver drop-in modules for PyTorch 2.x stacks (DDP/FSDP, DeepSpeed ZeRO, Megatron) without bespoke codegen.

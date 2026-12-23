@@ -109,7 +109,6 @@ cluster spec to audit any number we report.
     ```bash
     git clone https://github.com/skelf-labs/obuka.git && cd obuka
     sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
-    mkdir -p dashboard/dist && echo '<!doctype html>' > dashboard/dist/index.html
     cargo build --release --workspace
     ```
 

@@ -3,10 +3,15 @@
 use rust_embed::Embed;
 
 /// Embedded dashboard files.
-/// These are built from the dashboard/ directory and embedded at compile time.
-/// The folder is relative to the workspace root.
+/// These are built from the dashboard/ directory (`npm run build`) and embedded
+/// at compile time. The folder is relative to the workspace root.
+///
+/// `allow_missing` lets a fresh clone build without the Vue bundle: when
+/// `dashboard/dist/` does not exist, nothing is embedded, `get` returns `None`
+/// and the server falls back to [`fallback_dashboard_html`].
 #[derive(Embed)]
 #[folder = "$CARGO_MANIFEST_DIR/../../dashboard/dist/"]
+#[allow_missing = true]
 #[prefix = ""]
 #[include = "*.html"]
 #[include = "*.js"]

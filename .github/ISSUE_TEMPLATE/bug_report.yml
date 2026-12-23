@@ -1,0 +1,53 @@
+name: Bug report
+description: Something is broken; help us reproduce and fix it
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: A clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduce
+      description: Minimal steps. For a runtime issue, include the config (secrets redacted) and the exact commands you ran.
+      placeholder: |
+        cargo build --release
+        ./target/release/gpu-aware-coordinator --config coordinator.toml serve
+        curl http://127.0.0.1:8080/healthz
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / output
+      description: Coordinator log, agent log, and the runner output if relevant. Redact hostnames and credentials.
+      render: text
+  - type: input
+    id: commit
+    attributes:
+      label: obuka commit or tag
+      placeholder: output of `git rev-parse HEAD`
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Rust (`rustc --version`), OS (`uname -a`), GPUs / driver / NCCL / CUDA (`nvidia-smi | head -3`), PyTorch version if you use the SDK.
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: Workarounds, related issues, suspicions.
