@@ -13,7 +13,10 @@ The full claim ledger is
     where step time varies by ±10–30%
     ([known limitations](https://github.com/skelf-labs/obuka/blob/main/docs/compatibility.md#known-limitations)).
     No arm has a repeat, a spread, or a no-op control (SDK attached, all
-    features off). Read the speedups as single observations.
+    features off). The baselines run in FP32/TF32, not BF16, on a synthetic
+    model, and at the current commit the coordinator's TAC and AGO plans do
+    not reach the SDK. Read the speedups as single observations of what each
+    arm requested; see the README's "What doesn't work yet".
 
 If a number in this site is not traceable to one of these rows, it is a
 **cost-model projection** — and the page citing it tells you which

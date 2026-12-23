@@ -2,7 +2,7 @@
 
 Every number in the README and the measured-results page, with its evidence. Receipts live in [`receipts/`](receipts/); their origin and SHA256s are in [`receipts/SOURCES.md`](receipts/SOURCES.md).
 
-**Read this first.** Every GPU measurement below is **one run per arm** (`seeds: [0]`) on a rented, shared vast.ai host, where our own docs report ±10–30% step-time noise ([`docs/compatibility.md`](docs/compatibility.md#known-limitations)). None has a repeat, a spread or a no-op control. The obuka commit used for the GPU runs was not recorded; the runs were made on 2026-06-11 with the `bench/experiments/*.yaml` configs in the NGC image `nvcr.io/nvidia/pytorch:24.07-py3` (tag only, no digest).
+**Read this first.** Every GPU measurement below is **one run per arm** (`seeds: [0]`) on a rented, shared vast.ai host, where our own docs report ±10–30% step-time noise ([`docs/compatibility.md`](docs/compatibility.md#known-limitations)). None has a repeat, a spread or a no-op control. The baseline arms run in FP32/TF32 without autocast, not BF16, and the model is a synthetic stack of transformer blocks on a fixed random input (`bench/runner.py`). At the current commit the agent cannot parse the coordinator's plans, so TAC rings and AGO buckets do not reach the SDK, and the "independent"/"joint" planner label is not passed to the coordinator; see the README's "What doesn't work yet". Treat the feature lists below as what each arm requested, not what is known to have acted. The obuka commit used for the GPU runs was not recorded; the runs were made on 2026-06-11 with the `bench/experiments/*.yaml` configs in the NGC image `nvcr.io/nvidia/pytorch:24.07-py3` (tag only, no digest).
 
 ## Measured on GPUs (single runs)
 

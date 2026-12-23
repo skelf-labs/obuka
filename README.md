@@ -37,9 +37,9 @@ harness, a CPU-only simulator and a web dashboard.
 
 ## Headline result
 
-**2.51× training throughput and −20% peak memory** on 8× RTX 4090 (PCIe), gpt-350m, with all three features on (TAC + AGO + FP8, independent planning) against plain PyTorch DDP: 300.0 ms vs 753.0 ms per step. Receipt: [`receipts/measured/superadd_8x4090.json`](receipts/measured/superadd_8x4090.json).
+**2.51× training throughput and −20% peak memory** on 8× RTX 4090 (PCIe), gpt-350m, with all three features requested (TAC + AGO + FP8) against plain PyTorch DDP in FP32: 300.0 ms vs 753.0 ms per step. Receipt: [`receipts/measured/superadd_8x4090.json`](receipts/measured/superadd_8x4090.json).
 
-**This is one run per arm (n = 1), on a rented shared host, where we have seen ±10–30% step-time noise between runs.** There is no repeat run, no no-op control (SDK attached, features off) and no single-feature arm on this host, so the 2.51× cannot yet be attributed to any one feature. The same three features under the joint planner, run once on a different host, measured 0.70×. Treat 2.51× as a single observation, not an expected speedup.
+**This is one run per arm (n = 1), on a rented shared host, where we have seen ±10–30% step-time noise between runs.** There is no repeat run, no no-op control (SDK attached, features off) and no single-feature arm on this host, so the 2.51× cannot yet be attributed to any one feature; at this commit the TAC and AGO plans do not even reach the SDK, and the baseline is FP32 rather than BF16 (see [What doesn't work yet](#what-doesnt-work-yet)). The same three features under the joint planner, run once on a different host, measured 0.70×. Treat 2.51× as a single observation, not an expected speedup.
 
 ## What we have measured
 
@@ -84,7 +84,11 @@ measurements.
 
 - **The headline speedups are single runs.** Each arm ran once (`seeds: [0]`) on shared vast.ai hosts with ±10–30% step-time noise. The 1.16× FP8 win on 1× H100 is inside that band. No arm has a repeat, a spread, or a no-op control.
 - **The 2.51× is not attributed.** There are no single-feature arms on the 8× RTX 4090 host. Our run notes call it "dominated by FP8", but FP8 alone measured 1.16× on an H100, so that attribution is a hypothesis.
-- **The joint planner has not shown a win.** Its only live run measured 0.70× (1077.8 ms/step, final loss 1.20) on a different host from the 2.51× run. It also uses a default 1.3 B-parameter profile because `bench/runner.py` does not push the real model size, and the bucket list it delivers to the SDK is empty.
+- **The baseline is not mixed precision.** `bench/runner.py` builds the model in FP32 and the baseline arm runs without autocast (the NGC image enables TF32 by default). So the 1.16× and 2.51× compare FP8 GEMMs against FP32/TF32 GEMMs, not against the BF16 autocast most training jobs already use. A BF16 baseline arm is needed before either number can be read as a speedup over normal practice.
+- **The benchmark model is synthetic.** "gpt-350m" in `bench/runner.py` is 24 transformer blocks (302 M parameters) fed one fixed random tensor with a placeholder loss (`out.pow(2).mean()`); there is no embedding, LM head or data. The final losses in the receipts say nothing about training quality.
+- **The coordinator's plans do not reach the SDK.** The coordinator serialises its planner structs (`crates/coordinator/src/planner/{tac,ago,fp8}.rs`), but the agent parses the bytes as the differently shaped `gpu_aware_protocol::plans` structs (`crates/agent/src/ffi.rs`) and swallows the parse error. At this commit the SDK therefore receives no TAC rings (so `nccl_env_from_plan` sets no NCCL variables), no AGO buckets (DDP keeps its 25 MB default) and a disabled FP8 policy (the bench runner forces FP8 on regardless). The receipts do not record which commit ran, so which of the three features actually acted in the 2.51× arm is not established; with this code it would be FP8 plus the AGO comm hook.
+- **The "independent" and "joint" arms are not configured differently.** `bench/runner.py` records `OBUKA_PLANNER`, but nothing passes it to the coordinator, which always plans jointly (`crates/coordinator/src/state.rs`). The 2.51× ("independent") and 0.70× ("joint") arms differ by host, not by planner.
+- **The joint planner has not shown a win.** Its only live run measured 0.70× (1077.8 ms/step, final loss 1.20) on a different host from the 2.51× run. It also uses a default 1.3 B-parameter profile because `bench/runner.py` does not push the real model size, and it always assumes FP8 is on.
 - **AGO alone gave no speedup** on 2× RTX 3090 PCIe (0.996×, a null result).
 - **AMD FP8 is simulated.** `python/gpu_aware/fp8.py:_apply_amd_fp8` clamps to the E4M3 range in full precision; it gives no speedup. FP8 is real only on NVIDIA Ada/Hopper via Transformer Engine.
 - **FSDP overlap is a no-op** (`configure_fsdp_overlap` is `pass`); AGO helps DDP only.

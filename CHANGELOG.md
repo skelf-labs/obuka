@@ -25,7 +25,12 @@ its caveats.
 - README "What doesn't work yet": single runs (n = 1 per arm) on hosts with
   ±10–30% step-time noise, the unattributed 2.51×, the 0.70× joint-planner
   run, the 0.996× AGO null result, simulated AMD FP8, FSDP overlap being a
-  no-op, no multi-node run, and security defaults.
+  no-op, no multi-node run, and security defaults. A code read for this
+  release added four more: the baselines run in FP32/TF32 rather than BF16,
+  the benchmark model is synthetic, the agent cannot parse the
+  coordinator's plans (so TAC rings and AGO buckets do not reach the SDK),
+  and the bench "independent"/"joint" planner label never reaches the
+  coordinator.
 - A three-command CPU quickstart (`scripts/doctor.sh`, then `gpu-aware-sim`).
 - `CITATION.cff`, `rust-toolchain.toml` (Rust 1.100.1), `uv.lock` for
   `python/` and `bench/`, a Scorecard workflow, issue forms (bug, feature,
