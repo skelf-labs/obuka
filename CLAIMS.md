@@ -27,9 +27,9 @@ Every number in the README and the measured-results page, with its evidence. Rec
 
 | Claim | Where | Evidence | Command | Commit | Hardware |
 |---|---|---|---|---|---|
-| All 7 CI jobs pass: 86 Rust tests, 38 Python tests, clippy, fmt, ruff, release build, bench dry-run | README (What doesn't work yet) | [`receipts/ci/2026-12-17-3bbf101.log`](receipts/ci/2026-12-17-3bbf101.log) | `bash receipts/ci/run-ci-local.sh <fresh clone>` | `3bbf101` | x86_64 Ubuntu 26.04, no GPU |
+| All 7 CI jobs pass: 86 Rust tests, 38 Python tests, clippy, fmt, ruff, release build, bench dry-run | README (What doesn't work yet) | [`receipts/ci/2026-12-17-3bbf101.log`](receipts/ci/2026-12-17-3bbf101.log); at 0.1.1 from a fresh public clone without `dashboard/dist`: [`receipts/ci/2026-12-23-d63f974.log`](receipts/ci/2026-12-23-d63f974.log) | `bash receipts/ci/run-ci-local.sh <fresh clone>` | `3bbf101`, `d63f974` | x86_64 Ubuntu 26.04, no GPU |
 | 6 agent-coordinator, 8 FFI/IPC, 5 end-to-end, 15 HTTP API integration tests | README (Testing) | same log (`test result` per target; plus 3 load tests) | same | `3bbf101` | same |
-| The CPU quickstart works from a fresh clone in about 30 s | README (Try it on a CPU) | [`receipts/ci/2026-12-17-quickstart-cpu.log`](receipts/ci/2026-12-17-quickstart-cpu.log) | the three commands in the README | `3bbf101` + `scripts/doctor.sh` | same |
+| The CPU quickstart works from a fresh clone in about 30 s | README (Try it on a CPU) | [`receipts/ci/2026-12-17-quickstart-cpu.log`](receipts/ci/2026-12-17-quickstart-cpu.log), [`receipts/ci/2026-12-23-quickstart-cpu-d63f974.log`](receipts/ci/2026-12-23-quickstart-cpu-d63f974.log) (12.5 s build) | the three commands in the README | `3bbf101` + `scripts/doctor.sh`, `d63f974` | same |
 
 ## Not results
 

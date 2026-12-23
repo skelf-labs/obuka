@@ -31,7 +31,9 @@ its caveats.
   coordinator's plans (so TAC rings and AGO buckets do not reach the SDK),
   and the bench "independent"/"joint" planner label never reaches the
   coordinator.
-- A three-command CPU quickstart (`scripts/doctor.sh`, then `gpu-aware-sim`).
+- A three-command CPU quickstart (`scripts/doctor.sh`, then `gpu-aware-sim`),
+  tested from a fresh public clone (`receipts/ci/2026-12-23-quickstart-cpu-d63f974.log`),
+  and a full local CI replay at 0.1.1 (`receipts/ci/2026-12-23-d63f974.log`).
 - `CITATION.cff`, `rust-toolchain.toml` (Rust 1.100.1), `uv.lock` for
   `python/` and `bench/`, a Scorecard workflow, issue forms (bug, feature,
   benchmark result) and a "Where to start" section in `CONTRIBUTING.md`.

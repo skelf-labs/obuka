@@ -33,3 +33,8 @@ Local replays of `.github/workflows/ci.yml` (GitHub Actions is blocked for priva
 | `ci/2026-12-17-c4f3c07.log` | `c4f3c07` (Dependabot head) | all jobs pass except 7 Rust integration tests (Raft leader not yet elected on a loaded host) |
 | `ci/2026-12-17-9152566.log` | `9152566` (waits for leader) | 1 integration test fails (port taken: "Address in use") |
 | `ci/2026-12-17-3bbf101.log` | `3bbf101` (retries startup) | **all 7 jobs pass**: 86 Rust tests, 38 Python tests, ruff, clippy, fmt, release build, bench dry-run |
+| `ci/2026-12-23-d63f974.log` | `d63f974` (0.1.1 cleanup; fresh public clone, no `dashboard/dist`) | **all 7 jobs pass**: 86 Rust tests, 38 Python tests, ruff, clippy, fmt, release build, bench dry-run |
+
+`ci/2026-12-23-quickstart-cpu-d63f974.log` is the README's three-command CPU quickstart run on a fresh public clone at `d63f974`; the simulator build took 12.5 s and the table matches the archived 6.72× projection.
+
+Since 2026-12-23 the repository is public and CI runs on GitHub Actions for every push; the local logs are kept as receipts. Machine paths in the logs are replaced by `<clone>` and `~`.
