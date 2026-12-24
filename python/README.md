@@ -64,6 +64,22 @@ policy = manager.request_policy(model_id="gpt-7b")
 model = manager.wrap_model(model, policy)
 ```
 
+## Lightning and Hugging Face Trainer
+
+```bash
+pip install -e '.[lightning]'   # or '.[hf]'
+```
+
+```python
+from gpu_aware.integrations.lightning import ObukaCallback        # Lightning
+from gpu_aware.integrations.hf import ObukaTrainerCallback        # HF Trainer
+```
+
+Each callback applies TAC, FP8 and AGO at the right point in the framework's
+lifecycle and records what engaged in `callback.feature_status`. Guide:
+[`documentation/docs/adoption/framework-callbacks.md`](../documentation/docs/adoption/framework-callbacks.md);
+examples: `examples/lightning_cpu.py`, `examples/hf_trainer_cpu.py`.
+
 ## Requirements
 
 - Python 3.11+

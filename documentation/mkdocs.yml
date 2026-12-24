@@ -98,6 +98,7 @@ nav:
     - Where it fits: adoption/where-it-fits.md
     - vs alternatives: adoption/comparison.md
     - Integration checklist: adoption/integration-checklist.md
+    - Lightning and HF Trainer callbacks: adoption/framework-callbacks.md
     - Getting help: adoption/getting-help.md
   - Features:
     - features/index.md

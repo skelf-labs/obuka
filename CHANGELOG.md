@@ -24,6 +24,23 @@ reaches 1.0.
   of the never-published Read the Docs address.
 - `CITATION.cff` has the documentation site as `url`; the README has a docs
   badge, links to the site, and a "More from Skelf Labs" section.
+- SDK: a PyTorch Lightning callback (`gpu_aware.integrations.lightning.ObukaCallback`)
+  and a Hugging Face `Trainer` callback (`gpu_aware.integrations.hf.ObukaTrainerCallback`)
+  that apply obuka plans (TAC environment before the process group, FP8 swap before
+  the optimizer, DDP bucket cap and AGO comm hook at the DDP wrap) and record in
+  `feature_status` what engaged and why the rest was skipped. Optional extras
+  `lightning` and `hf`; CPU examples `examples/lightning_cpu.py` and
+  `examples/hf_trainer_cpu.py` (one process or two gloo ranks under `torchrun`);
+  guide `documentation/docs/adoption/framework-callbacks.md`. CI tests both on CPU
+  with the mock agent; the GPU path has not been run yet (#39)
+
+### Fixed
+- SDK: the AGO comm hook summed gradients across ranks instead of averaging them,
+  so with N ranks every gradient was N times larger than under DDP's default hook
+  (a comm hook replaces DDP's built-in averaging). It now divides by the world size
+  first; a 2-rank gloo test checks it against plain DDP. Throughput numbers are
+  unaffected; AGO arms trained with AdamW were only marginally affected (Adam is
+  close to invariant to a constant gradient scale)
 
 ### Changed
 - `bench/`: the vast.ai CLI (`vastai`) moved from the harness's dependencies to

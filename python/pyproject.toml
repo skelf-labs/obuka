@@ -37,6 +37,14 @@ dev = [
 fp8 = [
     "transformer-engine>=1.0",
 ]
+# Framework callbacks (gpu_aware.integrations). Install only the one you use.
+lightning = [
+    "lightning>=2.2",
+]
+hf = [
+    "transformers>=4.40",
+    "accelerate>=0.26",
+]
 
 [project.urls]
 Homepage = "https://github.com/skelf-labs/obuka"

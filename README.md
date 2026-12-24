@@ -26,7 +26,7 @@
   <a href="https://github.com/skelf-labs">Skelf Labs</a>
 </p>
 
-**Integrations:** PyTorch DDP through the Python SDK (FSDP overlap is not implemented yet, [#34](https://github.com/skelf-labs/obuka/issues/34)) · a Helm chart, Kubernetes manifests and a Prometheus config in [`deploy/`](deploy). **Contribute:** [distributed training engineer track](https://github.com/orgs/skelf-labs/discussions/20) · [good first issues](https://github.com/skelf-labs/obuka/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [all tracks](https://github.com/orgs/skelf-labs/discussions/26)
+**Integrations:** PyTorch DDP through the Python SDK (FSDP overlap is not implemented yet, [#34](https://github.com/skelf-labs/obuka/issues/34)) · [PyTorch Lightning and Hugging Face `Trainer` callbacks](documentation/docs/adoption/framework-callbacks.md) (CPU-tested with the mock agent; GPU path not yet run) · a Helm chart, Kubernetes manifests and a Prometheus config in [`deploy/`](deploy). **Contribute:** [distributed training engineer track](https://github.com/orgs/skelf-labs/discussions/20) · [good first issues](https://github.com/skelf-labs/obuka/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [all tracks](https://github.com/orgs/skelf-labs/discussions/26)
 
 ---
 
