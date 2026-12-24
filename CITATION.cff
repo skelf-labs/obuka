@@ -7,7 +7,7 @@ authors:
 repository-code: "https://github.com/skelf-labs/obuka"
 url: "https://skelf-labs.github.io/obuka/"
 license: MIT
-version: "0.1.2"
+version: "0.2.0"
 date-released: "2026-12-24"
 keywords:
   - distributed-training

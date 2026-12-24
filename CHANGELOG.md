@@ -7,6 +7,14 @@ reaches 1.0.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
+**Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench
+harness (`bench/`) now require Python 3.11 or newer (see Removed). This release also
+fixes the AGO comm hook, which summed gradients across ranks instead of averaging
+them (see Fixed); runs that used it with more than one rank saw gradients scaled by
+the world size.
+
 ### Added
 - Documentation site at https://skelf-labs.github.io/obuka/, built from
   `documentation/` by `.github/workflows/docs.yml` (`mkdocs build --strict` on
@@ -43,6 +51,7 @@ reaches 1.0.
   close to invariant to a constant gradient scale)
 
 ### Changed
+- The README links the integrations and the contributor track near the top.
 - `bench/`: the vast.ai CLI (`vastai`) moved from the harness's dependencies to
   an optional `vastai` extra. Install it with `pip install -e 'bench[vastai]'`
   or, in `bench/`, `uv sync --extra vastai`; that installs vastai 1.15.0, as
@@ -226,7 +235,8 @@ than aspirational ones.
 - Object-storage keys are sandboxed under a configurable `HETZNER_S3_PREFIX`
   (default empty; recommended: `obuka`).
 
-[Unreleased]: https://github.com/skelf-labs/obuka/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/skelf-labs/obuka/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/skelf-labs/obuka/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/skelf-labs/obuka/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/skelf-labs/obuka/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/skelf-labs/obuka/releases/tag/v0.1.0
