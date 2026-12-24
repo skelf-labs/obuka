@@ -21,9 +21,17 @@ the instance down. Built for the obuka MLSys co-design study (see
 
 ```bash
 pip install -e bench           # installs the obuka-bench CLI (enough for dry-runs)
-pip install -e 'bench[vastai]' # adds the vast.ai CLI, needed for --live, status, reap
-# or, with uv, from bench/:  uv sync --extra vastai
+# for --live, status and reap, add the vast.ai CLI; with uv, from bench/:
+uv sync --extra vastai         # vastai 1.15 with pillow 13 / cryptography 51 (locked)
+# or with pip (keeps vastai's own pillow==12.2.0 / cryptography==49.0.0 pins):
+pip install -e 'bench[vastai]'
 ```
+
+Every vastai release pins `pillow==12.2.0` and `cryptography==49.0.0` exactly.
+`bench/pyproject.toml` lifts those pins for uv with `[tool.uv]
+override-dependencies`, because vastai 1.15 never imports `cryptography` and
+imports PIL only in its invoice PDF renderer, which nothing else in vastai
+loads. pip cannot apply that override, so prefer `uv sync --extra vastai`.
 
 ## Required environment (live runs only)
 

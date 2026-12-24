@@ -28,8 +28,8 @@ reaches 1.0.
 ### Changed
 - `bench/`: the vast.ai CLI (`vastai`) moved from the harness's dependencies to
   an optional `vastai` extra. Install it with `pip install -e 'bench[vastai]'`
-  or, in `bench/`, `uv sync --extra vastai`; that installs the same vastai
-  1.15.0 / pillow 12.2.0 / cryptography 49.0.0 set as before. A plain
+  or, in `bench/`, `uv sync --extra vastai`; that installs vastai 1.15.0, as
+  before (see Security for its pillow and cryptography versions). A plain
   `pip install -e bench` (enough for dry-runs, and what CI uses) no longer
   installs pillow or cryptography at all: every vastai release pins
   `pillow==12.2.0` and `cryptography==49.0.0` (or older), below their security
@@ -42,6 +42,17 @@ reaches 1.0.
   3.11.
 
 ### Security
+- `bench/`: the `vastai` extra now locks pillow 13.0.0 and cryptography 51.0.1
+  instead of vastai's exact `pillow==12.2.0` / `cryptography==49.0.0` pins,
+  through `[tool.uv] override-dependencies` in `bench/pyproject.toml` (the
+  comment there says why). Read from the vastai 1.15.0 wheel: it never imports
+  `cryptography` (its serverless code uses pycryptodome), and imports PIL only
+  in `vastai/pdf/vast_pdf.py`, the invoice PDF renderer, which no other module
+  or CLI command imports. No other locked package caps either library. The
+  extra's floor is now `vastai>=1.15.0` so the resolver cannot fall back to an
+  old release; it still locks vastai 1.15.0. `uv sync --extra vastai` gives the
+  same `vastai --help` as before. The override is uv-only: `pip install -e
+  'bench[vastai]'` still installs vastai's pinned versions.
 - `python/uv.lock` and `bench/uv.lock` re-resolved for Python 3.11+. The lock
   no longer carries a Python-3.10-only fork, so `filelock` resolves to 4.6.1
   everywhere instead of 4.1.0 on 3.10 (which had the published `filelock`

@@ -12,9 +12,11 @@ dependencies = [
 # vast.ai CLI (provisioning), needed for --live runs, `status` and `reap`; dry-runs
 # never call it. Kept out of the default install because every vastai release pins
 # pillow==12.2.0 and cryptography==49.0.0 (or older), below their security fixes.
-#   pip install -e 'bench[vastai]'    or, in bench/:  uv sync --extra vastai
+# uv lifts those pins with the override below; plain pip keeps vastai's pins.
+#   in bench/:  uv sync --extra vastai    or    pip install -e 'bench[vastai]'
+# The 1.15 floor keeps the resolver from falling back to an old vastai release.
 vastai = [
-    "vastai>=0.2",
+    "vastai>=1.15.0",
 ]
 
 [project.scripts]
@@ -26,3 +28,17 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["obuka_bench"]
+
+[tool.uv]
+# vastai pins pillow==12.2.0 and cryptography==49.0.0 exactly, below their security
+# fixes (pillow 13.0.0, cryptography 50.0.0). Read from the vastai 1.15.x wheels:
+# vastai never imports `cryptography` (its serverless code uses pycryptodome's
+# `Crypto`), and imports PIL only in vastai/pdf/vast_pdf.py, the invoice PDF renderer
+# (with borb), which no other vastai module or CLI command imports. Nothing else in
+# the lock caps either package (borb wants cryptography>=37.0.4, Pillow>=7.1.0), so
+# the override replaces only vastai's exact pins. Re-check the wheel's imports when
+# moving vastai past 1.15.x.
+override-dependencies = [
+    "pillow>=13.0.0",
+    "cryptography>=50.0.0",
+]
