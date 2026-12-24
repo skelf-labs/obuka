@@ -7,6 +7,17 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Changed
+- `bench/`: the vast.ai CLI (`vastai`) moved from the harness's dependencies to
+  an optional `vastai` extra. Install it with `pip install -e 'bench[vastai]'`
+  or, in `bench/`, `uv sync --extra vastai`; that installs the same vastai
+  1.15.0 / pillow 12.2.0 / cryptography 49.0.0 set as before. A plain
+  `pip install -e bench` (enough for dry-runs, and what CI uses) no longer
+  installs pillow or cryptography at all: every vastai release pins
+  `pillow==12.2.0` and `cryptography==49.0.0` (or older), below their security
+  fixes. Nothing was removed; live runs, `status` and `reap` need the extra,
+  and the error when the CLI is missing now says how to install it.
+
 ### Removed
 - Python 3.10 is no longer supported (end of life). The SDK (`python/`) and the
   bench harness (`bench/`) now require Python 3.11 or newer; CI already ran on

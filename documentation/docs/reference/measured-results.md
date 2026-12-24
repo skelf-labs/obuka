@@ -150,8 +150,9 @@ obuka-bench run bench/experiments/superadd_8gpu.yaml \
   --live --budget 50 --max-lifetime 60
 ```
 
-(Requires a vast.ai API key with the right offer types unlocked, plus a B2
-bucket for result archival.) Each run lands in `runs/<run_id>/result.json`
+(Requires the vast.ai CLI, from `pip install -e 'bench[vastai]'` or
+`uv sync --extra vastai` in `bench/`, a vast.ai API key with the right offer
+types unlocked, plus a B2 bucket for result archival.) Each run lands in `runs/<run_id>/result.json`
 with the same shape as the artefact files cited above.
 
 ## How to reproduce projected (not measured) numbers

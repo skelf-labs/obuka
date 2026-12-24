@@ -59,7 +59,9 @@ class VastClient:
                 return ""
         if self._bin is None:
             raise VastError(
-                "vastai CLI not found on PATH; `pip install vastai` and set VAST_API_KEY"
+                "vastai CLI not found on PATH; install the bench extra "
+                "(`pip install -e 'bench[vastai]'`, or `uv sync --extra vastai` in bench/) "
+                "and set VAST_API_KEY"
             )
         # Rely on the persisted API key (~/.config/vastai/vast_api_key); the CLI
         # rejects the explicit ``--api-key`` flag on several endpoints. The

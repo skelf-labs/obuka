@@ -1122,6 +1122,10 @@ source = { editable = "." }
 dependencies = [
     { name = "boto3" },
     { name = "pyyaml" },
+]
+
+[package.optional-dependencies]
+vastai = [
     { name = "vastai" },
 ]
 
@@ -1129,8 +1133,9 @@ dependencies = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.34" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "vastai", specifier = ">=0.2" },
+    { name = "vastai", marker = "extra == 'vastai'", specifier = ">=0.2" },
 ]
+provides-extras = ["vastai"]
 
 [[package]]
 name = "pillow"

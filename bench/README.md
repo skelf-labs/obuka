@@ -20,7 +20,9 @@ the instance down. Built for the obuka MLSys co-design study (see
 ## Install
 
 ```bash
-pip install -e bench           # installs the obuka-bench CLI
+pip install -e bench           # installs the obuka-bench CLI (enough for dry-runs)
+pip install -e 'bench[vastai]' # adds the vast.ai CLI, needed for --live, status, reap
+# or, with uv, from bench/:  uv sync --extra vastai
 ```
 
 ## Required environment (live runs only)

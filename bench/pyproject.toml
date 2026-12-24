@@ -6,7 +6,15 @@ requires-python = ">=3.11"
 dependencies = [
     "boto3>=1.34",   # Hetzner object storage (S3-compatible)
     "pyyaml>=6.0",   # experiment specs + config
-    "vastai>=0.2",   # vast.ai CLI (provisioning)
+]
+
+[project.optional-dependencies]
+# vast.ai CLI (provisioning), needed for --live runs, `status` and `reap`; dry-runs
+# never call it. Kept out of the default install because every vastai release pins
+# pillow==12.2.0 and cryptography==49.0.0 (or older), below their security fixes.
+#   pip install -e 'bench[vastai]'    or, in bench/:  uv sync --extra vastai
+vastai = [
+    "vastai>=0.2",
 ]
 
 [project.scripts]

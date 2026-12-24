@@ -44,7 +44,8 @@ cargo build --release --workspace
 cargo test --workspace -- --test-threads=1
 (cd python && python3 -m pytest tests/ -v)
 
-# Install the bench harness for measurement
+# Install the bench harness for measurement (add [vastai] for live runs:
+# pip install -e 'bench[vastai]')
 pip install -e bench
 
 # Dry-run a smoke test against the experiment matrix (no GPU spend)
