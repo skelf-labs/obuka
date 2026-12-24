@@ -7,6 +7,17 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Removed
+- Python 3.10 is no longer supported (end of life). The SDK (`python/`) and the
+  bench harness (`bench/`) now require Python 3.11 or newer; CI already ran on
+  3.11.
+
+### Security
+- `python/uv.lock` and `bench/uv.lock` re-resolved for Python 3.11+. The lock
+  no longer carries a Python-3.10-only fork, so `filelock` resolves to 4.6.1
+  everywhere instead of 4.1.0 on 3.10 (which had the published `filelock`
+  advisories fixed in 4.2.1 and 4.3.0).
+
 ## [0.1.2] — 2026-12-24
 
 A dependency security update. No code or behaviour change.

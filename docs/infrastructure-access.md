@@ -12,7 +12,7 @@ Checklist of hardware, software, credentials, and supporting services needed to 
 - **Scheduler APIs:** Slurm REST/gRPC endpoints, Kubernetes API server with RBAC permitting topology queries.
 - **GPU telemetry:** NVML bindings, NCCL system topology dump access, ROCm SMI for AMD nodes.
 - **Profiler tooling:** Nsight Systems, Perfetto, ROCm Profiler, Intel VTune (read-only) for telemetry ingest.
-- **Build toolchain:** Rust stable + `cargo` (nightly optional), Python 3.10+ with PyTorch 2.1+, ROCm/NVIDIA SDKs, Intel oneAPI.
+- **Build toolchain:** Rust stable + `cargo` (nightly optional), Python 3.11+ with PyTorch 2.1+, ROCm/NVIDIA SDKs, Intel oneAPI.
 - **Async messaging dependencies:** Ability to install `nng` library (system package or vendored) across nodes.
 
 ## Networking & Security

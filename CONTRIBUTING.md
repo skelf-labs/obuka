@@ -41,7 +41,7 @@ documentation/   the docs site (mkdocs-material)
 
 You need:
 - Rust **1.100.1**, pinned in `rust-toolchain.toml` (rustup installs it on first `cargo` run)
-- Python ≥ 3.10
+- Python ≥ 3.11
 - Linux build deps: `libclang-dev libssl-dev pkg-config cmake`
 
 ```bash

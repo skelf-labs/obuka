@@ -13,7 +13,7 @@
   <a href="https://github.com/skelf-labs/obuka/releases"><img src="https://img.shields.io/github/v/release/skelf-labs/obuka?style=flat-square" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.100.1-orange?style=flat-square&logo=rust" alt="Rust 1.100.1"></a>
-  <a href="python/pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"></a>
+  <a href="python/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-blue?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"></a>
 </p>
 
 <p align="center">

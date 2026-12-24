@@ -66,7 +66,7 @@ model = manager.wrap_model(model, policy)
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11+
 - PyTorch 2.1+
 - pynng (for agent communication)
 

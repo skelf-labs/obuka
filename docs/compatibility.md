@@ -10,7 +10,7 @@ actually exercised. Where compatibility is partial, the SDK degrades cleanly
 |---|---|---|---|
 | Linux | Ubuntu 20.04 / Debian 11+ | Ubuntu 22.04 | Coordinator/agent assume `/proc` + sysfs layout for GPU/NIC discovery |
 | Rust | stable | latest stable | Coordinator/agent/sim build cleanly on 1.82+ |
-| Python | 3.10+ | 3.11 | SDK type hints assume 3.10 syntax |
+| Python | 3.11+ | 3.11 | 3.10 reached end of life in October 2026 and is no longer supported |
 | PyTorch | 2.4+ | 2.4 ≤ x ≤ 2.5 | Newer versions may still pass `register_comm_hook`; pre-2.4 has different annotation requirements |
 | NCCL | 2.18+ | bundled with PyTorch image | Required for the AGO comm-hook |
 | CUDA | 12.0+ | 12.4 (pytorch/pytorch:2.4) or 12.5 (NGC 24.07) | `pkg-config` + `libssl-dev` needed for the coordinator build |
