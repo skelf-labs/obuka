@@ -1,9 +1,22 @@
 # obuka
 
-A control plane that co-tunes three knobs PyTorch DDP/FSDP users normally
-tune in isolation — collective topology, gradient overlap, and FP8
-precision — and pushes the resulting plan to a Python SDK that wraps the
-training loop. Drop-in: no model code changes, no framework migration.
+**Makes multi-GPU PyTorch training faster and lighter on memory without changing model code.**
+
+obuka is a communication and precision layer for large-scale training. A
+fault-tolerant Rust control plane (a coordinator per cluster, an agent per node)
+plans three things that PyTorch DDP/FSDP users normally tune separately: which
+collective algorithm and topology to use (TAC), how gradient communication
+overlaps with backprop (AGO), and which layers run in FP8. A Python SDK applies
+the plan inside your training loop. There is also a rented-GPU benchmark
+harness, a CPU-only simulator and a web dashboard.
+
+!!! warning "Read this first"
+    Every GPU measurement is **one run per arm** on a rented, shared host, where
+    we have seen ±10–30% step-time noise between runs. None has a repeat, a
+    spread or a no-op control, and the baseline arms run in FP32/TF32, not BF16.
+    At the current commit the coordinator's TAC and AGO plans do not reach the
+    SDK. Read [Claims](project/claims.md) and
+    [What doesn't work yet](project/limitations.md) before relying on any number.
 
 <div class="grid cards" markdown>
 
@@ -11,22 +24,22 @@ training loop. Drop-in: no model code changes, no framework migration.
 
     ---
 
-    Install the coordinator + agent, wire the SDK into your training loop,
-    and run a smoke test on one GPU. ~5 minutes if you use the pre-built
-    container.
+    Run the cost-model simulator on a CPU with no GPU, then build the
+    coordinator and agent from source and wire the SDK into your training
+    loop.
 
     [:octicons-arrow-right-24: Quickstart](getting-started/quickstart.md)
 
--   :material-chart-line:{ .lg .middle } __Real numbers__
+-   :material-chart-line:{ .lg .middle } __Single runs, with receipts__
 
     ---
 
-    **1.16×** measured FP8 speedup on 1×H100 SXM. **2.51×** total speedup on
-    8×RTX 4090 with TAC + AGO + FP8 enabled. **−14 to −20%** peak memory.
-    Run IDs and JSON archives in
-    [Measured results](reference/measured-results.md).
+    **2.51× training throughput and −20% peak memory** on 8× RTX 4090 (PCIe),
+    gpt-350m, with all three features requested against plain PyTorch DDP in
+    FP32. One run per arm, not attributed to any one feature; the same
+    features under the joint planner measured 0.70× on a different host.
 
-    [:octicons-arrow-right-24: Features](features/index.md)
+    [:octicons-arrow-right-24: Measured results](reference/measured-results.md)
 
 -   :material-target:{ .lg .middle } __Does it fit your stack?__
 
@@ -38,13 +51,14 @@ training loop. Drop-in: no model code changes, no framework migration.
 
     [:octicons-arrow-right-24: Adoption](adoption/index.md)
 
--   :material-shield-check:{ .lg .middle } __Production posture__
+-   :material-shield-check:{ .lg .middle } __Control plane__
 
     ---
 
     Raft-backed coordinator with sled persistence, Ed25519-signed plans,
     NNG IPC, Prometheus metrics, label-filtered teardown in the bench
-    harness. Container images on GHCR.
+    harness. The HTTP write API is unauthenticated unless
+    `coordinator.api_key` is set.
 
     [:octicons-arrow-right-24: Operations](operations/deployment.md)
 
@@ -94,21 +108,25 @@ cluster spec to audit any number we report.
   `init_process_group`, passes `bucket_cap_mb` to DDP from the AGO plan,
   and swaps `nn.Linear` → `te.Linear` from the FP8 plan.
 
+## Try it on a CPU (no GPU needed)
+
+```bash
+git clone https://github.com/skelf-labs/obuka.git && cd obuka
+./scripts/doctor.sh                       # checks Rust, cargo, and the build libraries
+cargo run --release -p gpu-aware-sim -- ablation --nodes 8 --oversub 2 --params 1.3e9
+```
+
+The last command prints the cost model's projected speedup for each feature combination
+on a 64-GPU, 2× oversubscribed cluster (all-joint: 6.72×). These are projections, not
+measurements.
+
 ## Quick install
-
-=== "Pre-built containers"
-
-    ```bash
-    docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
-    docker pull ghcr.io/skelf-labs/obuka-agent:latest
-    docker pull ghcr.io/skelf-labs/obuka-sim:latest   # offline simulator, no GPU
-    ```
 
 === "Build from source"
 
     ```bash
     git clone https://github.com/skelf-labs/obuka.git && cd obuka
-    sudo apt-get install -y libclang-dev libssl-dev pkg-config cmake
+    ./scripts/doctor.sh   # checks Rust, cargo and the build libraries
     cargo build --release --workspace
     ```
 
@@ -117,6 +135,17 @@ cluster spec to audit any number we report.
     ```bash
     pip install -e python/        # the SDK
     pip install transformer-engine # optional, for FP8 on Ada/Hopper
+    ```
+
+=== "Pre-built containers"
+
+    The images are **not public yet**, so these pulls fail for now; build
+    from source instead.
+
+    ```bash
+    docker pull ghcr.io/skelf-labs/obuka-coordinator:latest
+    docker pull ghcr.io/skelf-labs/obuka-agent:latest
+    docker pull ghcr.io/skelf-labs/obuka-sim:latest   # offline simulator, no GPU
     ```
 
 ## Next steps
@@ -140,3 +169,11 @@ cluster spec to audit any number we report.
     Every number on this site traces here
 
 </div>
+
+## More from Skelf Labs
+
+- [numaperf](https://github.com/skelf-labs/numaperf) ([docs](https://skelf-labs.github.io/numaperf/)): a NUMA-first runtime for latency-critical Rust applications.
+- [gpuemu](https://github.com/skelf-labs/gpuemu) ([docs](https://skelf-labs.github.io/gpuemu/)): a GPU-less correctness oracle that catches silently-wrong deep-learning kernels before production.
+- [smid](https://github.com/skelf-labs/smid) ([docs](https://skelf-labs.github.io/smid/)): compiles one fixed LLM deployment into an immutable .smid bundle and measures it against tuned vLLM.
+- [gpuabi](https://github.com/skelf-labs/gpuabi) ([docs](https://skelf-labs.github.io/gpuabi/)): a small, versioned C++ interface between LLM serving front-ends and a GPU-resident inference loop (pre-alpha).
+- Questions, ideas and show-and-tell: [Skelf Labs discussions](https://github.com/orgs/skelf-labs/discussions)

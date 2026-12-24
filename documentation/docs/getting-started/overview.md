@@ -77,7 +77,6 @@ For a 64-GPU cluster with 2× InfiniBand oversubscription running a
 - baseline → **6.72× speedup** with all three features co-designed
 - compared to **6.26×** when the three are tuned independently (the
   "production bolt-together" baseline)
-- super-additivity margin = **+7.3%** at this scale, growing with oversub
 
 This is a closed-form cost-model output, not a measurement; we have not
 rented infrastructure at that scale. Reproduce with:

@@ -7,6 +7,24 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Added
+- Documentation site at https://skelf-labs.github.io/obuka/, built from
+  `documentation/` by `.github/workflows/docs.yml` (`mkdocs build --strict` on
+  every pull request, deployed from `main`; MkDocs, Material and mkdocstrings
+  hash-pinned in `documentation/requirements-lock.txt`). It adds a generated
+  Python API page (mkdocstrings over `python/gpu_aware`), a Rust crates page,
+  and Claims, What doesn't work yet, Changelog and Contributing pages rendered
+  from `CLAIMS.md`, the README, `CHANGELOG.md` and `CONTRIBUTING.md` by
+  `documentation/hooks/repo_pages.py`. A banner on every page says that each
+  GPU measurement is a single run against an FP32/TF32 baseline. The home page,
+  "Where it fits" and "Economics & ROI" now use the README's wording and drop
+  numbers that are not in `CLAIMS.md` (unmeasured multiplier bands, the
+  worked cost example, coordinator running costs), and the container sections
+  say the images are not public yet. `site_url` points at the new site instead
+  of the never-published Read the Docs address.
+- `CITATION.cff` has the documentation site as `url`; the README has a docs
+  badge, links to the site, and a "More from Skelf Labs" section.
+
 ### Changed
 - `bench/`: the vast.ai CLI (`vastai`) moved from the harness's dependencies to
   an optional `vastai` extra. Install it with `pip install -e 'bench[vastai]'`

@@ -79,6 +79,12 @@ EOF
 
 ## Docker Compose
 
+!!! warning "The container images are not public yet"
+    The release workflow builds images only on a manual run, and the images
+    built so far are private, so the `ghcr.io/skelf-labs/obuka-*` pulls below
+    fail for now. Build from source
+    ([Installation](../getting-started/installation.md#build-from-source)) until they are published.
+
 ### docker-compose.yml
 
 ```yaml
@@ -140,6 +146,12 @@ curl http://localhost:8080/healthz
 ```
 
 ## Kubernetes
+
+!!! warning "The container images are not public yet"
+    The release workflow builds images only on a manual run, and the images
+    built so far are private, so the `ghcr.io/skelf-labs/obuka-*` pulls below
+    fail for now. Build from source
+    ([Installation](../getting-started/installation.md#build-from-source)) until they are published.
 
 ### Namespace and RBAC
 

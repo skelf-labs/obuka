@@ -59,6 +59,12 @@ Docker provides the easiest way to get started without building from source.
 
 ### Pull Images
 
+!!! warning "The container images are not public yet"
+    The release workflow builds images only on a manual run, and the images
+    built so far are private, so the `ghcr.io/skelf-labs/obuka-*` pulls below
+    fail for now. Build from source
+    ([above](#build-from-source)) until they are published.
+
 ```bash
 # Pull latest images
 docker pull ghcr.io/skelf-labs/obuka-coordinator:latest

@@ -1,21 +1,23 @@
 site_name: obuka
-site_description: A control plane that co-tunes collective topology, gradient overlap, and FP8 precision for PyTorch DDP/FSDP training — drop-in, no model code changes.
-site_url: https://obuka.readthedocs.io
+site_description: Makes multi-GPU PyTorch training faster and lighter on memory without changing model code.
+site_url: https://skelf-labs.github.io/obuka/
 repo_url: https://github.com/skelf-labs/obuka
 repo_name: skelf-labs/obuka
+edit_uri: edit/main/documentation/docs/
 
 theme:
   name: material
+  custom_dir: overrides
   palette:
     - scheme: default
-      primary: deep purple
-      accent: amber
+      primary: indigo
+      accent: indigo
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - scheme: slate
-      primary: deep purple
-      accent: amber
+      primary: indigo
+      accent: indigo
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
@@ -36,8 +38,22 @@ theme:
   icon:
     repo: fontawesome/brands/github
 
+hooks:
+  - hooks/repo_pages.py
+
 plugins:
   - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths:
+            - ../python
+          options:
+            show_source: true
+            show_root_heading: true
+            heading_level: 2
+            members_order: source
+            docstring_style: google
 
 markdown_extensions:
   - pymdownx.highlight:
@@ -69,8 +85,6 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/skelf-labs/obuka
-  version:
-    provider: mike
 
 nav:
   - Home: index.md
@@ -101,12 +115,19 @@ nav:
     - Architecture: development/architecture.md
     - Testing: development/testing.md
     - API Reference: development/api-reference.md
-    - Contributing: development/contributing.md
+    - Development workflow: development/contributing.md
   - Reference:
     - reference/index.md
     - CLI Reference: reference/cli.md
     - Python SDK: reference/python-sdk.md
+    - Python API (generated): reference/python-api.md
+    - Rust crates: reference/rust-crates.md
     - Economics & ROI: reference/economics-roi.md
     - Measured results: reference/measured-results.md
+  - Project:
+    - Claims: project/claims.md
+    - What doesn't work yet: project/limitations.md
+    - Changelog: project/changelog.md
+    - Contributing: project/contributing.md
 
-copyright: Copyright &copy; 2026 the Skelf Labs contributors
+copyright: A Skelf Labs project · Scotland, UK

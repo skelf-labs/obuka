@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+
+{% block announce %}
+Every GPU measurement on this site is one run on a shared rented host against an FP32/TF32 baseline, and every multi-node number is a cost-model projection.
+Read <a href="{{ 'project/claims/' | url }}">Claims</a> and
+<a href="{{ 'project/limitations/' | url }}">What doesn't work yet</a> before relying on one.
+{% endblock %}

@@ -67,6 +67,12 @@ short-term boxes, point the bench harness at vast.ai using the same
 flow as our measurements (see
 [`bench/experiments/`](https://github.com/skelf-labs/obuka/tree/main/bench/experiments)).
 
+!!! warning "The container images are not public yet"
+    The release workflow builds images only on a manual run, and the images
+    built so far are private, so the `ghcr.io/skelf-labs/obuka-*` pulls below
+    fail for now. Build from source
+    ([Installation](../getting-started/installation.md#build-from-source)) until they are published.
+
 1. Pick one node from your cluster. Install the obuka coordinator and
    agent:
    ```bash

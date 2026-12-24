@@ -20,23 +20,23 @@ hour is real, not amortized.
 Runs archived: [`fp8_1xh100_v6_full`](../reference/measured-results.md),
 [`superadd_8x4090`](../reference/measured-results.md).
 
-**What this means for cost:**
-
-A 2.51× speedup on an 8×RTX 4090 box at $3.30/hr means the same epoch
-costs ≈ $1.31/hr-equivalent — 60% less. Pair that with the 20% peak-memory
-drop and you can fit a larger batch (or a larger model) on the same
-hardware, which compounds.
+**How far to trust these:** each arm ran once on a shared rented host with
+±10–30% step-time noise, against an FP32/TF32 baseline rather than BF16
+autocast. The 2.51× is not attributed to any one feature, and the same
+features under the joint planner measured 0.70× on a different host. See
+[Claims](../project/claims.md) and
+[What doesn't work yet](../project/limitations.md); measure on your own
+hardware before you plan around either number.
 
 **Before committing to this in production**, measure on your cluster:
 
 1. Single arm `baseline` on your hardware. Compare to our calibration
    numbers ([`calibration_baseline`](../reference/measured-results.md)).
-   If your measured baseline is within ±20% of ours for the matching
-   hardware tier, the relative speedups translate. If it's far off, your
-   software stack is the variable to investigate first.
-2. Single arm `+FP8` if you have Ada or Hopper. The expected speedup is
-   between 1.10× (partial coverage if you use `nn.MultiheadAttention`) and
-   1.18× (explicit Q/K/V projections).
+   If your measured baseline is far from ours for the matching hardware
+   tier, your software stack is the variable to investigate first.
+2. Single arm `+FP8` if you have Ada or Hopper. Our single runs measured
+   1.10× with partial coverage (MLP layers only, as you get with
+   `nn.MultiheadAttention`) and 1.16× with explicit Q/K/V projections.
 3. Single arm `all-features` if you have ≥ 2 GPUs and they're PCIe-only
    between cards. NVLink-rich clusters will show less.
 
@@ -55,9 +55,6 @@ On a 64-GPU / 2× oversubscribed InfiniBand fabric training a
 
 - baseline → all-three-features-independently: **6.26×**
 - baseline → all-three-features-co-designed (joint planner): **6.72×**
-- super-additivity from co-design alone: **+7.3%**
-- super-additivity grows with oversubscription; at 4× oversub it's roughly
-  +12%
 
 Reproduce these projections on your assumed cluster spec:
 
@@ -75,7 +72,7 @@ gpu-aware-sim scaling \
 2. On your full cluster, measure baseline step time for ten steps. Plug
    the per-GPU baseline into the simulator's hardware constants
    (see `crates/costmodel/src/lib.rs:Hardware`) and check the simulator
-   reproduces your number within ~20%.
+   reproduces your number.
 3. **Only then** trust the projected gains.
 
 This use case is in the "trust nothing you haven't measured" category. We
@@ -92,7 +89,7 @@ finance team has approved; model size doesn't change.
 
 **Why obuka fits here:** the joint plan is *stable* across runs of the
 same model on the same cluster. You pay the planning cost once
-(~milliseconds — it's a closed-form cost-model evaluation), the plan is
+(it's a closed-form cost-model evaluation), the plan is
 distributed to agents and signed, and every subsequent training run
 inherits it. The fault-tolerant coordinator handles spot-instance churn
 without re-planning.
@@ -114,7 +111,8 @@ A common pattern across all three use cases:
 2. **+FP8 alone** — assuming Ada/Hopper hardware. The SDK auto-skips on
    pre-Ada so this is safe to try.
 3. **+AGO alone** — only meaningful at ≥ 4 GPUs with PCIe-class
-   interconnect. Look for a 1.0–1.2× improvement.
+   interconnect. Our only AGO-alone run (2× RTX 3090 PCIe) was a null
+   result (0.996×).
 4. **All features (independent planning)** — turn everything on.
 5. **All features (joint planning)** — only differs from (4) when the
    collective + bucket choice would change. On single-node 8-GPU it
@@ -123,8 +121,7 @@ A common pattern across all three use cases:
 Steps 1–3 are individually informative. Step 5 only changes things on
 multi-node or oversubscribed fabric; if you don't have one, skip it.
 
-If steps 2 and 4 don't show the expected lift (FP8 ~1.10–1.18×, all-features
-~1.5–2.5× depending on comm/compute ratio), open an issue with the
+If steps 2 and 4 don't show a lift, open an issue with the
 `feature_status` JSON the runner emits — that field exists precisely so
 operators can tell whether each optimization actually engaged or silently
 fell back.

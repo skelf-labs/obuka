@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/skelf-labs/obuka/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skelf-labs/obuka/ci.yml?branch=main&style=flat-square&logo=github" alt="CI"></a>
+  <a href="https://skelf-labs.github.io/obuka/"><img src="https://github.com/skelf-labs/obuka/actions/workflows/docs.yml/badge.svg" alt="docs"></a>
   <a href="https://github.com/skelf-labs/obuka/releases"><img src="https://img.shields.io/github/v/release/skelf-labs/obuka?style=flat-square" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
   <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/rust-1.100.1-orange?style=flat-square&logo=rust" alt="Rust 1.100.1"></a>
@@ -20,7 +21,7 @@
   <a href="#try-it-on-a-cpu-no-gpu-needed"><b>Quickstart</b></a> •
   <a href="CLAIMS.md">Claims</a> •
   <a href="#what-doesnt-work-yet">What doesn't work yet</a> •
-  <a href="docs/">Docs</a> •
+  <a href="https://skelf-labs.github.io/obuka/"><b>Docs</b></a> •
   <a href="https://github.com/skelf-labs/obuka/issues">Issues</a> •
   <a href="https://github.com/skelf-labs">Skelf Labs</a>
 </p>
@@ -111,9 +112,9 @@ on ≥8 GPUs (Ada / Hopper for FP8), your training jobs are
 communication-bottlenecked, and a re-tune is cheaper than swapping frameworks.
 For who this is and isn't for, vs DeepSpeed/Megatron/raw NCCL+TE, and a
 one-sprint integration checklist, see
-[Adoption →](documentation/docs/adoption/index.md). For paid help with
+[Adoption →](https://skelf-labs.github.io/obuka/adoption/). For paid help with
 multi-node fabric setup, planner tuning, or DeepSpeed/Megatron migration,
-see [Getting help](documentation/docs/adoption/getting-help.md).
+see [Getting help](https://skelf-labs.github.io/obuka/adoption/getting-help/).
 
 ## Architecture
 
@@ -283,7 +284,7 @@ cargo test -- --nocapture
 | `tests/` | Rust integration tests that start real coordinator and agent binaries |
 | `dashboard/` | Vue.js monitoring dashboard (built into the coordinator) |
 | `docs/` | Design, operations and compatibility docs |
-| `documentation/` | MkDocs site, including the measured-results ledger |
+| `documentation/` | MkDocs site published to https://skelf-labs.github.io/obuka/, including the measured-results ledger |
 | `deploy/` | Helm chart, Kubernetes manifests, Prometheus config |
 | `scripts/` | `doctor.sh` (toolchain check), TLS cert generation, local Raft-cluster test |
 | `examples/` | Example training scripts using the SDK |
@@ -294,6 +295,13 @@ cargo test -- --nocapture
 | `rust-toolchain.toml`, `Cargo.lock` | Pinned Rust 1.100.1 and locked Rust dependencies |
 
 ## Documentation
+
+The documentation site is **[skelf-labs.github.io/obuka](https://skelf-labs.github.io/obuka/)**
+(built from [`documentation/`](documentation) with MkDocs; it includes the
+[measured results](https://skelf-labs.github.io/obuka/reference/measured-results/),
+the [claims ledger](https://skelf-labs.github.io/obuka/project/claims/) and a
+[generated Python API reference](https://skelf-labs.github.io/obuka/reference/python-api/)).
+The design notes below live in [`docs/`](docs).
 
 ### Getting Started
 - [Overview](docs/overview.md) — Executive and technical summary
@@ -347,6 +355,14 @@ network fabric, scheduler) and the experiment YAML you ran.
 ## License
 
 MIT, copyright the Skelf Labs contributors; see [LICENSE](LICENSE). Cite with [CITATION.cff](CITATION.cff).
+
+## More from Skelf Labs
+
+- [numaperf](https://github.com/skelf-labs/numaperf) ([docs](https://skelf-labs.github.io/numaperf/)): a NUMA-first runtime for latency-critical Rust applications.
+- [gpuemu](https://github.com/skelf-labs/gpuemu) ([docs](https://skelf-labs.github.io/gpuemu/)): a GPU-less correctness oracle that catches silently-wrong deep-learning kernels before production.
+- [smid](https://github.com/skelf-labs/smid) ([docs](https://skelf-labs.github.io/smid/)): compiles one fixed LLM deployment into an immutable .smid bundle and measures it against tuned vLLM.
+- [gpuabi](https://github.com/skelf-labs/gpuabi) ([docs](https://skelf-labs.github.io/gpuabi/)): a small, versioned C++ interface between LLM serving front-ends and a GPU-resident inference loop (pre-alpha).
+- Questions, ideas and show-and-tell: [Skelf Labs discussions](https://github.com/orgs/skelf-labs/discussions)
 
 ---
 
