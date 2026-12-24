@@ -172,6 +172,11 @@ class AgoCommHook:
         # bug that made AGO a no-op.)
         use_overlap = self._config.enabled and torch.cuda.is_available()
 
+        # DDP's default hook averages gradients across ranks; a comm hook
+        # replaces it, so it must average too. Summing (the old behaviour)
+        # scaled every gradient by the world size.
+        bucket.buffer().div_(dist.get_world_size())
+
         if not use_overlap:
             # Default async allreduce. The Work future's value() is a list of
             # tensors; PyTorch's DDP comm-hook protocol expects the returned
