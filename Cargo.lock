@@ -1080,7 +1080,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-agent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1104,7 +1104,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-common"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "rkyv",
@@ -1119,7 +1119,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-coordinator"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -1160,14 +1160,14 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-costmodel"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "gpu-aware-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aes-gcm",
  "ed25519-dalek",
@@ -1184,7 +1184,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-sim"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "gpu-aware-costmodel",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "gpu-aware-tests"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures",
  "nng",

@@ -7,6 +7,16 @@ reaches 1.0.
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-24
+
+A dependency security update. No code or behaviour change.
+
+### Security
+- `dashboard/`: Vite updated from 5.4.21 to 8.4.4, which carries the fixes for
+  the Vite advisories Dependabot reported against 5.4.x
+  ([#11](https://github.com/skelf-labs/obuka/pull/11)). Vite is the dashboard's
+  build and dev-server tool; the coordinator embeds the built `dashboard/dist`.
+
 ## [0.1.1] — 2026-12-23
 
 The public-release cleanup. No feature was removed; the measured numbers are
@@ -147,3 +157,8 @@ than aspirational ones.
   affect unrelated workloads on the same account.
 - Object-storage keys are sandboxed under a configurable `HETZNER_S3_PREFIX`
   (default empty; recommended: `obuka`).
+
+[Unreleased]: https://github.com/skelf-labs/obuka/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/skelf-labs/obuka/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/skelf-labs/obuka/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/skelf-labs/obuka/releases/tag/v0.1.0

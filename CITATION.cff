@@ -6,8 +6,8 @@ authors:
   - name: "the Skelf Labs contributors"
 repository-code: "https://github.com/skelf-labs/obuka"
 license: MIT
-version: "0.1.1"
-date-released: "2026-12-23"
+version: "0.1.2"
+date-released: "2026-12-24"
 keywords:
   - distributed-training
   - pytorch
