@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -200,7 +201,9 @@ def test_hf_trainer_callback_cpu_two_steps(tmp_path: Path) -> None:
                              disable_tqdm=True, **cb.training_args_kwargs())
     assert args.ddp_bucket_cap_mb == 25
     model = cb.prepare_model(Tiny())
-    Trainer(model=model, args=args, train_dataset=Rows(), callbacks=[cb]).train()
+    trainer = Trainer(model=model, args=args, train_dataset=Rows(), callbacks=[cb])
+    cb.attach(trainer)
+    trainer.train()
 
     st = cb.feature_status
     assert st["fp8"].startswith("skipped")
@@ -221,3 +224,84 @@ def test_hf_fp8_without_prepare_model_is_recorded(tmp_path: Path) -> None:
 
     cb.on_train_begin(Args(), None, None)
     assert cb.feature_status["fp8"].startswith("skipped: prepare_model() was not called")
+
+
+def test_hf_two_gloo_ranks_ago_hook_matches_plain_ddp(tmp_path: Path) -> None:
+    pytest.importorskip("transformers")
+    pytest.importorskip("accelerate")
+    obuka_out = tmp_path / "obuka.json"
+    plain_out = tmp_path / "plain.json"
+    obuka = _torchrun("hf_trainer_cpu.py", obuka_out, "tac,ago,fp8")
+    plain = _torchrun("hf_trainer_cpu.py", plain_out, "")
+    obuka_rank1 = json.loads(Path(f"{obuka_out}.rank1").read_text())
+    plain_rank1 = json.loads(Path(f"{plain_out}.rank1").read_text())
+
+    reference = torch.tensor(plain["weights"])
+    for actual, baseline in zip((obuka, obuka_rank1), (plain, plain_rank1)):
+        assert actual["world_size"] == baseline["world_size"] == 2
+        st = actual["feature_status"]
+        assert st["ago_bucket_cap_mb"] == 25
+        assert st["ago_hook"].startswith("registered: plain averaged all_reduce")
+        assert "ago_hook" not in baseline["feature_status"]
+        assert actual["metrics_submitted"] == baseline["metrics_submitted"] == 4
+        torch.testing.assert_close(torch.tensor(actual["weights"]), reference)
+        torch.testing.assert_close(torch.tensor(baseline["weights"]), reference)
+
+
+def test_hf_ago_hook_registers_once_on_first_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("transformers")
+    from gpu_aware.integrations.hf import ObukaTrainerCallback
+
+    cb = ObukaTrainerCallback(run_id="hf", model_id="tiny", features=("ago",))
+    args = SimpleNamespace(world_size=2, ddp_bucket_cap_mb=25)
+    state = SimpleNamespace(global_step=1)
+
+    class TrainerStub:
+        model_wrapped = object()
+
+    trainer = TrainerStub()
+    cb.attach(trainer)
+    calls = []
+    monkeypatch.setattr(cb.run, "register_ago_hook", calls.append)
+
+    cb.on_train_begin(args, state, None)
+    assert calls == []
+    assert cb.feature_status["ago_hook"].startswith("pending:")
+    # The wrapper can change between train-begin and the first step.
+    trainer.model_wrapped = object()
+    cb.on_step_begin(args, state, None)
+    assert calls == [trainer.model_wrapped]
+    cb.on_step_end(args, state, None)
+    cb.on_step_begin(args, state, None)
+    cb.on_step_end(args, state, None)
+    assert calls == [trainer.model_wrapped]
+
+
+@pytest.mark.parametrize("features, attach, expected", [
+    (("ago",), False, "skipped: call attach(trainer)"),
+    (("ago",), True, "skipped: the model is Linear"),
+    ((), True, None),
+])
+def test_hf_ago_hook_skip_paths(
+    features: tuple[str, ...], attach: bool, expected: str | None,
+) -> None:
+    pytest.importorskip("transformers")
+    from gpu_aware.integrations.hf import ObukaTrainerCallback
+
+    cb = ObukaTrainerCallback(run_id="hf", model_id="tiny", features=features)
+    args = SimpleNamespace(world_size=2, ddp_bucket_cap_mb=25)
+    state = SimpleNamespace(global_step=1)
+
+    class TrainerStub:
+        model_wrapped = torch.nn.Linear(2, 2)
+
+    trainer = TrainerStub()
+    if attach:
+        cb.attach(trainer)
+    cb.on_train_begin(args, state, None)
+    cb.on_step_begin(args, state, None)
+    cb.on_step_end(args, state, None)
+    if expected is None:
+        assert "ago_hook" not in cb.feature_status
+    else:
+        assert cb.feature_status["ago_hook"].startswith(expected)

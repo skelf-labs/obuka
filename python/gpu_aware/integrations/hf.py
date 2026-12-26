@@ -11,6 +11,7 @@ Example::
     args = TrainingArguments(output_dir="out", **obuka.training_args_kwargs())
     model = obuka.prepare_model(model)                                 # FP8 swap
     trainer = Trainer(model=model, args=args, train_dataset=ds, callbacks=[obuka])
+    obuka.attach(trainer)                                               # AGO hook
     trainer.train()
     print(obuka.feature_status)
 
@@ -26,13 +27,16 @@ happen outside the callback hooks:
 - AGO: the DDP wrap happens inside Accelerate, which accepts only its built-in
   comm hooks. The plan's bucket cap goes in through
   ``TrainingArguments(ddp_bucket_cap_mb=...)`` (:meth:`training_args_kwargs`);
-  the AGO comm hook itself is recorded as skipped.
+  :meth:`ObukaTrainerCallback.attach` gives the callback access to the
+  Trainer's actual DDP wrapper, so the AGO hook can be registered at the first
+  ``on_step_begin``, before backward.
 """
 
 from __future__ import annotations
 
 import time
 from typing import Any
+from weakref import ReferenceType, ref
 
 from gpu_aware.integrations.common import ALL_FEATURES, ObukaRun
 
@@ -63,6 +67,8 @@ class ObukaTrainerCallback(TrainerCallback):
     ) -> None:
         self.run = ObukaRun(run_id, model_id, ipc_path, features, metrics_interval, strict)
         self._prepared = False
+        self._trainer_ref: ReferenceType[Any] | None = None
+        self._ago_hook_pending = False
         self._t0: float | None = None
         self._fp8_ctx: Any = None
         self._last_loss: float | None = None
@@ -81,9 +87,18 @@ class ObukaTrainerCallback(TrainerCallback):
         self._prepared = True
         return self.run.apply_fp8(model)
 
+    def attach(self, trainer: Any) -> None:
+        """Attach to the Trainer that owns this callback, before calling train().
+
+        Pass the callback in Trainer(callbacks=...) as usual. Attachment lets
+        us access model_wrapped after Accelerate has constructed DDP.
+        """
+        self._trainer_ref = ref(trainer)
+
     # -------------------------------------------------------------- lifecycle
     def on_train_begin(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
         run = self.run
+        self._ago_hook_pending = False
         if not run.connected:
             return
         if "fp8" in run.features and not self._prepared:
@@ -95,16 +110,28 @@ class ObukaTrainerCallback(TrainerCallback):
         if run._ago_config is not None:
             if getattr(args, "world_size", 1) > 1:
                 run.check_bucket_cap(getattr(args, "ddp_bucket_cap_mb", None))
-                run._record(
-                    "ago_hook",
-                    "skipped: Accelerate owns the DDP wrap and accepts only its built-in "
-                    "comm hooks; use the Lightning callback or a hand-written loop for the "
-                    "AGO hook",
-                )
+                if self._trainer_ref is not None and self._trainer_ref() is not None:
+                    self._ago_hook_pending = True
+                    run._record("ago_hook", "pending: awaiting the first training step")
+                else:
+                    run._record(
+                        "ago_hook",
+                        "skipped: call attach(trainer) before Trainer.train() to access "
+                        "the DDP wrapper",
+                    )
             else:
                 run._record("ago_hook", "skipped: single process, no DDP")
 
     def on_step_begin(self, args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+        if self._ago_hook_pending:
+            # Accelerate now owns the final wrapper. Consume the registration
+            # attempt once: DDP permits only one comm hook per model.
+            self._ago_hook_pending = False
+            trainer = self._trainer_ref() if self._trainer_ref is not None else None
+            if trainer is None:
+                self.run._record("ago_hook", "skipped: attached Trainer no longer exists")
+            else:
+                self.run.register_ago_hook(getattr(trainer, "model_wrapped", None))
         self._t0 = time.perf_counter()
         self._fp8_ctx = self.run.fp8_autocast()
         self._fp8_ctx.__enter__()
