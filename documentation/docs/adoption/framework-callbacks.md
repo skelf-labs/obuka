@@ -19,7 +19,7 @@ order as the bench runner:
 | FP8 (`te.Linear` swap) | before the optimizer is built | `setup("fit")` | `prepare_model(model)`, called before `Trainer(...)` |
 | FP8 autocast | around each forward/backward | between `on_train_batch_start` and `on_train_batch_end` | between `on_step_begin` and `on_step_end` |
 | DDP bucket cap from the AGO plan | when DDP is constructed | `DDPStrategy(**cb.ddp_kwargs())` | `TrainingArguments(**cb.training_args_kwargs())` |
-| AGO comm hook | after the DDP wrap, before the first backward | `on_fit_start` | **skipped**: Accelerate owns the DDP wrap and accepts only its built-in hooks |
+| AGO comm hook | after the DDP wrap, before the first backward | `on_fit_start` | `attach(trainer)` then first `on_step_begin` |
 | Step metrics to the agent | every `metrics_interval` steps | `on_train_batch_end` (step time, loss) | `on_step_end` (step time, last logged loss) |
 
 Anything that cannot be applied is written to `callback.feature_status` and
@@ -50,11 +50,15 @@ obuka = ObukaTrainerCallback(run_id="run-1", model_id="gpt-7b")      # 1. TAC en
 args = TrainingArguments(output_dir="out", **obuka.training_args_kwargs())  # 2. process group
 model = obuka.prepare_model(model)                                   # 3. FP8 swap
 trainer = Trainer(model=model, args=args, train_dataset=ds, callbacks=[obuka])  # 4. optimizer
+obuka.attach(trainer)                                                # 5. AGO hook
 trainer.train()
 ```
 
-If you need the AGO comm hook with the Hugging Face stack, use the Lightning
-callback or a hand-written loop with `TrainingHooks`.
+Pass the callback to `Trainer` as usual and call `attach(trainer)` before
+training. The callback registers the AGO hook on `trainer.model_wrapped` at
+the first training step, after Accelerate constructs DDP and before backward.
+Without attachment, or if the model is not DDP, the hook is skipped with a
+reason in `feature_status`. Single-process training does not need a comm hook.
 
 ## Try it on a CPU
 
@@ -107,6 +111,6 @@ no AGO buckets and a disabled FP8 policy
 ([#26](https://github.com/skelf-labs/obuka/issues/26)). The callbacks record
 that faithfully in `feature_status`.
 
-The GPU path (TE layer swap under Lightning, AGO overlap inside Lightning's
-DDP) has not been run yet. For measured results on GPUs see
+The GPU path (TE layer swap and AGO overlap inside the frameworks' DDP) has
+not been run yet. For measured results on GPUs see
 [Measured results](../reference/measured-results.md).

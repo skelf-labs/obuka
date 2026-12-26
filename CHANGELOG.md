@@ -7,6 +7,9 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Added
+- SDK: the Hugging Face Trainer integration registers the AGO comm hook (#58)
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench
