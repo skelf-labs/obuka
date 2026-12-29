@@ -10,12 +10,19 @@
 //! The `ablation` output mirrors what `bench/runner.py` produces on real GPUs,
 //! so the same analysis scripts can consume either source.
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use gpu_aware_costmodel::{
     best_collective, step_time, tokens_per_sec, tune_joint, Collective, Knobs, ModelProfile,
     Topology, BUCKET_CHOICES_MB,
 };
 use serde::Serialize;
+use std::fmt::Write;
+
+#[derive(Clone, Copy, ValueEnum)]
+enum OutputFormat {
+    Csv,
+    Json,
+}
 
 #[derive(Parser)]
 #[command(name = "gpu-aware-sim", about = "obuka cost-model sweep simulator")]
@@ -47,8 +54,8 @@ struct TopoArgs {
     #[arg(long, default_value_t = 8192.0)]
     tokens: f64,
     /// Output format: csv | json
-    #[arg(long, default_value = "csv")]
-    format: String,
+    #[arg(long, value_enum, default_value = "csv")]
+    format: OutputFormat,
 }
 
 #[derive(Parser)]
@@ -61,8 +68,8 @@ struct ScalingArgs {
     params: f64,
     #[arg(long, default_value_t = 8192.0)]
     tokens: f64,
-    #[arg(long, default_value = "csv")]
-    format: String,
+    #[arg(long, value_enum, default_value = "csv")]
+    format: OutputFormat,
 }
 
 #[derive(Serialize)]
@@ -199,10 +206,12 @@ fn run_ablation(topo: &Topology, model: &ModelProfile, tokens_per_step: f64) -> 
         .collect()
 }
 
-fn print_csv(rows: &[ArmResult]) {
-    println!("arm,fp8,ago,tac,collective,bucket_mb,compute_ms,comm_ms,exposed_comm_ms,step_ms,tokens_per_sec,speedup_vs_baseline");
+fn ablation_csv(rows: &[ArmResult]) -> String {
+    let mut out = String::new();
+    writeln!(out, "arm,fp8,ago,tac,collective,bucket_mb,compute_ms,comm_ms,exposed_comm_ms,step_ms,tokens_per_sec,speedup_vs_baseline").expect("writing to a String cannot fail");
     for r in rows {
-        println!(
+        writeln!(
+            out,
             "{},{},{},{},{},{:.1},{:.3},{:.3},{:.3},{:.3},{:.1},{:.4}",
             r.arm,
             r.fp8,
@@ -216,12 +225,17 @@ fn print_csv(rows: &[ArmResult]) {
             r.step_ms,
             r.tokens_per_sec,
             r.speedup_vs_baseline
-        );
+        )
+        .expect("writing to a String cannot fail");
     }
+    out
 }
 
 fn main() {
-    let cli = Cli::parse();
+    print!("{}", render(Cli::parse()));
+}
+
+fn render(cli: Cli) -> String {
     match cli.cmd {
         Cmd::Ablation(a) => {
             let topo = Topology {
@@ -233,10 +247,11 @@ fn main() {
             let model = ModelProfile::gpt(a.params as u64, a.tokens);
             let tokens_per_step = a.tokens * topo.world_size() as f64;
             let rows = run_ablation(&topo, &model, tokens_per_step);
-            if a.format == "json" {
-                println!("{}", serde_json::to_string_pretty(&rows).unwrap());
-            } else {
-                print_csv(&rows);
+            match a.format {
+                OutputFormat::Json => {
+                    serde_json::to_string_pretty(&rows).expect("serializable ablation rows") + "\n"
+                }
+                OutputFormat::Csv => ablation_csv(&rows),
             }
         }
         Cmd::Scaling(s) => {
@@ -275,23 +290,61 @@ fn main() {
                 });
                 n = if n == 1 { 2 } else { n * 2 };
             }
-            if s.format == "json" {
-                println!("{}", serde_json::to_string_pretty(&rows).unwrap());
-            } else {
-                println!("nodes,gpus,baseline_tps,joint_tps,joint_speedup,joint_collective,joint_bucket_mb");
-                for r in &rows {
-                    println!(
-                        "{},{},{:.1},{:.1},{:.4},{},{:.1}",
-                        r.nodes,
-                        r.gpus,
-                        r.baseline_tps,
-                        r.joint_tps,
-                        r.joint_speedup,
-                        r.joint_collective,
-                        r.joint_bucket_mb
-                    );
+            match s.format {
+                OutputFormat::Json => {
+                    serde_json::to_string_pretty(&rows).expect("serializable scaling rows") + "\n"
+                }
+                OutputFormat::Csv => {
+                    let mut out = String::new();
+                    writeln!(out, "nodes,gpus,baseline_tps,joint_tps,joint_speedup,joint_collective,joint_bucket_mb").expect("writing to a String cannot fail");
+                    for r in &rows {
+                        writeln!(
+                            out,
+                            "{},{},{:.1},{:.1},{:.4},{},{:.1}",
+                            r.nodes,
+                            r.gpus,
+                            r.baseline_tps,
+                            r.joint_tps,
+                            r.joint_speedup,
+                            r.joint_collective,
+                            r.joint_bucket_mb
+                        )
+                        .expect("writing to a String cannot fail");
+                    }
+                    out
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_unknown_formats() {
+        for cmd in ["ablation", "scaling"] {
+            let Err(error) = Cli::try_parse_from(["gpu-aware-sim", cmd, "--format", "jsno"]) else {
+                panic!("unexpectedly accepted jsno for {cmd}");
+            };
+            assert_eq!(error.kind(), clap::error::ErrorKind::InvalidValue);
+            assert_eq!(error.exit_code(), 2);
+        }
+    }
+
+    #[test]
+    fn renders_json_and_defaults_to_csv() {
+        for (cmd, field) in [("ablation", "arm"), ("scaling", "nodes")] {
+            let json =
+                render(Cli::try_parse_from(["gpu-aware-sim", cmd, "--format", "json"]).unwrap());
+            let rows: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
+            assert!(rows[0].get(field).is_some());
+            let default = render(Cli::try_parse_from(["gpu-aware-sim", cmd]).unwrap());
+            let csv =
+                render(Cli::try_parse_from(["gpu-aware-sim", cmd, "--format", "csv"]).unwrap());
+            assert_eq!(default, csv);
+            assert_eq!(csv.split(',').next(), Some(field));
         }
     }
 }

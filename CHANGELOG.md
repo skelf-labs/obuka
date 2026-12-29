@@ -7,6 +7,9 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- `gpu-aware-sim --format` rejects unknown values instead of falling back to CSV (#51)
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench
