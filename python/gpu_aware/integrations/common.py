@@ -97,9 +97,8 @@ class ObukaRun:
                 self._record(feature, "skipped: no agent session")
             return
 
-        # AgentClient falls back to canned responses when pynng is missing
-        # (issue #31). Say so, so nobody mistakes a mock plan for a real one.
-        mock = getattr(self.agent, "_socket", "unknown") is None
+        # Label explicitly enabled canned responses so they cannot be mistaken for real plans.
+        mock = self.agent.is_mock
         self.agent_kind = "mock" if mock else "agent"
         self._record("session", "connected (mock agent: canned plans)" if mock else "connected")
 

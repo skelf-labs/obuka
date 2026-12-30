@@ -9,9 +9,9 @@ import pytest
 def _no_pynng(monkeypatch: pytest.MonkeyPatch) -> None:
     """Force AgentClient onto its mock path.
 
-    ``pynng`` is a hard dependency, so it is normally installed. Without this,
-    ``AgentClient.connect()`` dials a real (absent) agent IPC socket and every
-    request times out. Setting the module to ``None`` makes ``import pynng``
-    raise ImportError, which selects the documented mock branch.
+    Explicitly opt into canned responses so tests do not dial an absent agent.
+    Also make ``import pynng`` raise ImportError to cover missing-dependency
+    behavior when a test clears the opt-in.
     """
     monkeypatch.setitem(sys.modules, "pynng", None)
+    monkeypatch.setenv("GPU_AWARE_MOCK", "1")

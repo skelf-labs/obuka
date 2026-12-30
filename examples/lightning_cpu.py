@@ -25,6 +25,7 @@ import os
 import sys
 
 if os.environ.get("OBUKA_EXAMPLE_MOCK") == "1":
+    os.environ["GPU_AWARE_MOCK"] = "1"
     sys.modules["pynng"] = None  # type: ignore[assignment]  # SDK mock agent (#31)
 
 import torch
