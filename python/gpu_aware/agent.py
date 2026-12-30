@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
 from typing import Any
 
 from gpu_aware.session import Session
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -21,6 +24,8 @@ class AgentConfig:
 def connect(
     ipc_path: str | None = None,
     timeout_ms: int = 5000,
+    *,
+    mock: bool = False,
 ) -> AgentClient:
     """Connect to the local GPU-aware agent.
 
@@ -28,6 +33,7 @@ def connect(
         ipc_path: Path to the agent's IPC socket. Defaults to
             GPU_AWARE_AGENT_URI environment variable or /tmp/gpu-aware-agent.ipc.
         timeout_ms: Connection timeout in milliseconds.
+        mock: Use canned responses without an agent. Also enabled by GPU_AWARE_MOCK=1.
 
     Returns:
         AgentClient instance connected to the agent.
@@ -40,7 +46,7 @@ def connect(
 
     config = AgentConfig(ipc_path=ipc_path, timeout_ms=timeout_ms)
     client = AgentClient(config)
-    client.connect()
+    client.connect(mock=mock)
     return client
 
 
@@ -62,13 +68,26 @@ class AgentClient:
         self._config = config
         self._socket: Any = None
         self._connected = False
+        self._is_mock = False
 
-    def connect(self) -> None:
+    def connect(self, *, mock: bool = False) -> None:
         """Connect to the agent.
+
+        Args:
+            mock: Use canned responses without an agent. Also enabled by GPU_AWARE_MOCK=1.
 
         Raises:
             ConnectionError: If unable to connect to the agent.
         """
+        if self._connected:
+            return
+
+        if mock or os.environ.get("GPU_AWARE_MOCK") == "1":
+            self._is_mock = True
+            self._connected = True
+            logger.warning("Mock agent active: using canned responses; no obuka agent is connected")
+            return
+
         try:
             import pynng
 
@@ -78,9 +97,11 @@ class AgentClient:
                 send_timeout=self._config.timeout_ms,
             )
             self._connected = True
-        except ImportError:
-            # pynng not available, use mock connection for development
-            self._connected = True
+        except ImportError as e:
+            raise ConnectionError(
+                "pynng is required to connect to the agent. Install it with 'pip install pynng', "
+                "or opt into the mock with GPU_AWARE_MOCK=1 or connect(mock=True)."
+            ) from e
         except Exception as e:
             raise ConnectionError(f"Failed to connect to agent: {e}") from e
 
@@ -90,11 +111,17 @@ class AgentClient:
             self._socket.close()
             self._socket = None
         self._connected = False
+        self._is_mock = False
 
     @property
     def is_connected(self) -> bool:
         """Check if connected to the agent."""
         return self._connected
+
+    @property
+    def is_mock(self) -> bool:
+        """Check if the connection uses canned responses instead of a real agent."""
+        return self._is_mock
 
     def start_session(
         self,
@@ -190,9 +217,11 @@ class AgentClient:
         if not self._connected:
             raise ConnectionError("Not connected to agent")
 
-        if self._socket is None:
-            # Mock response for development without agent
+        if self._is_mock:
             return self._mock_response(request)
+
+        if self._socket is None:
+            raise ConnectionError("Not connected to agent: no socket")
 
         try:
             self._socket.send(json.dumps(request).encode())

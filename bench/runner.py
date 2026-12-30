@@ -127,6 +127,7 @@ def train_and_measure(cfg: ArmConfig) -> dict[str, Any]:
         agent = connect()
         session = agent.start_session(run_id=cfg.run_id, model_id=cfg.model)
         feature_status["session"] = "connected"
+        feature_status["agent_mock"] = agent.is_mock
 
         # TAC: NCCL env MUST be set before init_process_group / first NCCL call.
         if "tac" in cfg.features:

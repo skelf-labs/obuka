@@ -7,6 +7,9 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Changed
+- SDK: the mock agent is opt-in (`GPU_AWARE_MOCK=1`) and announces itself; a missing `pynng` is an error otherwise (#31)
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench

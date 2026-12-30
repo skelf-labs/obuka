@@ -93,8 +93,8 @@ DDP's own averaged all-reduce, and metrics reach the agent.
 
 It does not show any speed-up. On CPU:
 
-- the mock agent (used when `pynng` is missing, or forced with
-  `OBUKA_EXAMPLE_MOCK=1`; see [#31](https://github.com/skelf-labs/obuka/issues/31))
+- the mock agent (opt-in with `GPU_AWARE_MOCK=1` or `connect(mock=True)`; the
+  examples set it for `OBUKA_EXAMPLE_MOCK=1`, see [#31](https://github.com/skelf-labs/obuka/issues/31))
   returns canned plans with no rings and no buckets, so TAC sets no variables
   and the bucket cap is DDP's default 25 MB;
 - the AGO hook has no CUDA stream to overlap on, so it is a plain averaged
