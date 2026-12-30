@@ -235,21 +235,35 @@ class Fp8Manager:
             targets.append((parent, child, module))
 
         swapped = 0
+        swapped_dtypes: set[str] = set()
         for parent, child, old in targets:
             try:
-                new = te.Linear(old.in_features, old.out_features, bias=old.bias is not None)
+                new = te.Linear(
+                    old.in_features,
+                    old.out_features,
+                    bias=old.bias is not None,
+                    params_dtype=old.weight.dtype,
+                    device=old.weight.device,
+                )
                 with torch.no_grad():
                     new.weight.copy_(old.weight)
                     if old.bias is not None:
                         new.bias.copy_(old.bias)
-                new.to(old.weight.device)
+                new.weight.requires_grad_(old.weight.requires_grad)
+                if old.bias is not None:
+                    new.bias.requires_grad_(old.bias.requires_grad)
                 setattr(parent, child, new)
                 swapped += 1
+                swapped_dtypes.add(str(new.weight.dtype))
             except Exception as exc:  # noqa: BLE001
                 logger.warning("FP8 swap failed for %s.%s: %s", type(parent).__name__, child, exc)
 
         model._obuka_fp8_swap_count = swapped
-        logger.info("Applied FP8 (te.Linear) to %d modules", swapped)
+        logger.info(
+            "Applied FP8 (te.Linear) to %d modules (dtypes: %s)",
+            swapped,
+            ", ".join(sorted(swapped_dtypes)) or "none",
+        )
         return model
 
     @staticmethod
