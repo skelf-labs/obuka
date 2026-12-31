@@ -44,6 +44,7 @@ node_id = "unique-node-identifier"
 [coordinator]
 admin_addr = "0.0.0.0:8080"
 nng_addr = "tcp://0.0.0.0:9000"
+joint_planning = true
 api_key = "your-secure-api-key-32chars"
 ```
 
@@ -53,6 +54,7 @@ api_key = "your-secure-api-key-32chars"
 | `nng_addr` | string | `"tcp://0.0.0.0:9000"` | NNG messaging bind address |
 | `api_key` | string | `null` | API key for authentication |
 | `leader_only_writes` | bool | `true` | Only leader accepts writes |
+| `joint_planning` | bool | `true` | Cross-aware joint planning. `false` runs the independent TAC/AGO/FP8 planners |
 | `heartbeat_ms` | u64 | `500` | Raft heartbeat interval |
 | `election_timeout_ms` | u64 | `2000` | Raft election timeout |
 

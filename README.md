@@ -196,6 +196,7 @@ node_id = "coordinator-1"
 [coordinator]
 admin_addr = "0.0.0.0:8080"
 nng_addr = "tcp://0.0.0.0:9000"
+joint_planning = true
 
 [storage]
 data_dir = "/var/lib/gpu-aware/coordinator"

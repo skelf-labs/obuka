@@ -291,6 +291,9 @@ heartbeat_ms = 500
 # Raft election timeout in milliseconds (should be > heartbeat * 2)
 election_timeout_ms = 2000
 
+# Cross-aware joint planning (false = independent TAC/AGO/FP8 planners)
+joint_planning = true
+
 # =============================================================================
 # Storage Settings
 # =============================================================================
