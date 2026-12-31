@@ -161,7 +161,10 @@ async fn handle_end_session(client: &Arc<CoordinatorClient>, run_id: &str) -> Ff
 }
 
 async fn handle_get_tac_config(client: &Arc<CoordinatorClient>) -> FfiResponse {
-    match client.request_plans().await {
+    match client
+        .request_plan(gpu_aware_common::types::PlanType::Tac)
+        .await
+    {
         Ok(bundle) => {
             // Parse TAC plan data if available
             let rings = if let Some(data) = bundle.tac_data {
@@ -176,7 +179,10 @@ async fn handle_get_tac_config(client: &Arc<CoordinatorClient>) -> FfiResponse {
 }
 
 async fn handle_get_ago_config(client: &Arc<CoordinatorClient>) -> FfiResponse {
-    match client.request_plans().await {
+    match client
+        .request_plan(gpu_aware_common::types::PlanType::Ago)
+        .await
+    {
         Ok(bundle) => {
             // Parse AGO plan data if available
             let buckets = if let Some(data) = bundle.ago_data {

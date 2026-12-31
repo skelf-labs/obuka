@@ -6,12 +6,12 @@
 //! algorithm, and FP8 setting *together*, exploiting their couplings (FP8
 //! shrinks compute and bytes → changes the optimal bucket → changes the
 //! optimal collective). It returns a [`JointDecision`] that `trigger_replan`
-//! applies to the generated plans (today: the AGO bucket size, which the
-//! Python comm-hook consumes directly).
+//! applies only to the AGO bucket size. The collective is a model prediction;
+//! TAC retains its independently generated rings, trees, and hierarchy because
+//! its plan has no algorithm selector. The FP8 assumption follows `fp8.enabled`.
 //!
-//! The mechanism — and the magnitude of the resulting super-additive speedup —
-//! is the same one quantified by the `sim` binary and validated against real
-//! GPU runs; both call into the identical cost model so they cannot drift.
+//! The `sim` binary uses the same cost model. Predicted speedup describes the
+//! full modeled decision, not the partially applied coordinator plans.
 
 #![allow(dead_code)]
 
@@ -27,7 +27,7 @@ pub struct JointPlanner {
     fp8: bool,
 }
 
-/// The co-design decision applied to the per-feature plans.
+/// The cost-model decision; only its bucket size is currently applied.
 #[derive(Debug, Clone, Copy)]
 pub struct JointDecision {
     pub collective: Collective,

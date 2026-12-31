@@ -350,6 +350,19 @@ impl MessageHandler {
         let versions = coordinator.plan_versions();
 
         for plan_type in &req.plan_types {
+            if !coordinator.feature_enabled(*plan_type) {
+                // A feature-specific fetch can report why it has no plan using
+                // the existing error shape. Bulk fetches still return enabled plans.
+                if req.plan_types.len() == 1 {
+                    return CoordinatorResponse::Error(ErrorResponse {
+                        code: ErrorCode::PlanNotFound,
+                        message: format!("{plan_type} is disabled by coordinator configuration"),
+                        retryable: false,
+                    });
+                }
+                continue;
+            }
+
             let current_version = req
                 .current_versions
                 .iter()
@@ -402,7 +415,9 @@ impl MessageHandler {
             }
         }
 
-        let calibration_config = if req.features.contains(&PlanType::Fp8) {
+        let calibration_config = if coordinator.feature_enabled(PlanType::Fp8)
+            && req.features.contains(&PlanType::Fp8)
+        {
             Some(CalibrationConfig {
                 steps: 512,
                 layers: vec!["*".to_string()],

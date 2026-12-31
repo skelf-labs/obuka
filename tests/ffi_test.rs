@@ -9,6 +9,97 @@ mod common;
 
 use common::{FfiRequest, FfiResponse, TestIpcClient};
 
+#[tokio::test]
+async fn test_ffi_reports_disabled_features() {
+    // Include mixed configurations so a disabled feature cannot hide enabled plans.
+    for (tac, ago) in [(false, true), (true, false), (false, false)] {
+        let coordinator = common::start_coordinator_with_feature_flags(tac, ago, false).await;
+        let agent = common::start_agent(&coordinator.nng_addr, "disabled-features-agent").await;
+        assert!(
+            common::wait_for_agent(
+                &coordinator.http_addr,
+                &agent.node_id,
+                Duration::from_secs(5),
+            )
+            .await
+        );
+        assert!(common::wait_for_ipc(&agent.ipc_path, Duration::from_secs(3)).await);
+        assert!(common::submit_topology(&coordinator.http_addr, &agent.node_id, 4).await);
+        assert!(common::trigger_replan(&coordinator.http_addr).await);
+
+        let client = TestIpcClient::connect(&agent.ipc_path).unwrap();
+        match client.send_request(&FfiRequest::GetPlans).unwrap() {
+            FfiResponse::Plans {
+                tac_version,
+                ago_version,
+                fp8_version,
+            } => {
+                assert_eq!(tac_version > 0, tac);
+                assert_eq!(ago_version > 0, ago);
+                assert_eq!(fp8_version, 0);
+            }
+            other => panic!("Expected plans, got {other:?}"),
+        }
+
+        for (request, enabled, name) in [
+            (FfiRequest::GetTacConfig, tac, "tac"),
+            (FfiRequest::GetAgoConfig, ago, "ago"),
+        ] {
+            let response = client.send_request(&request).unwrap();
+            if enabled {
+                assert!(matches!(
+                    response,
+                    FfiResponse::TacConfig { .. } | FfiResponse::AgoConfig { .. }
+                ));
+            } else {
+                match response {
+                    FfiResponse::Error { message } => assert!(
+                        message
+                            .to_lowercase()
+                            .contains(&format!("{name} is disabled")),
+                        "{message}"
+                    ),
+                    other => panic!("Expected disabled error, got {other:?}"),
+                }
+            }
+        }
+        assert!(matches!(
+            client.send_request(&FfiRequest::GetFp8Policy).unwrap(),
+            FfiResponse::Fp8Policy { enabled: false, layers, .. } if layers.is_empty()
+        ));
+
+        // Explicitly requesting FP8 for a session must not start calibration.
+        use nng::options::Options;
+        let socket = nng::Socket::new(nng::Protocol::Req0).unwrap();
+        socket
+            .set_opt::<nng::options::RecvTimeout>(Some(Duration::from_secs(5)))
+            .unwrap();
+        socket
+            .set_opt::<nng::options::SendTimeout>(Some(Duration::from_secs(5)))
+            .unwrap();
+        socket.dial(&coordinator.nng_addr).unwrap();
+        let request = serde_json::to_vec(&serde_json::json!({
+            "type": "start_session",
+            "node_id": agent.node_id,
+            "run_id": "disabled-fp8",
+            "model_id": "test",
+            "features": ["tac", "ago", "fp8"]
+        }))
+        .unwrap();
+        socket.send(request.as_slice()).unwrap();
+        let response: serde_json::Value = serde_json::from_slice(&socket.recv().unwrap()).unwrap();
+        assert_eq!(response["type"], "session_started");
+        assert_eq!(response["success"], true);
+        assert!(response["calibration_config"].is_null());
+        let plans = response["plans"].as_array().unwrap();
+        assert_eq!(plans.len(), usize::from(tac) + usize::from(ago));
+        assert!(plans.iter().all(|plan| plan["plan_type"] != "fp8"));
+
+        agent.shutdown().await;
+        coordinator.shutdown().await;
+    }
+}
+
 /// Test FFI get_plans request.
 #[tokio::test]
 async fn test_ffi_get_plans() {

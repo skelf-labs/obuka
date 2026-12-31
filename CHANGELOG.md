@@ -7,6 +7,9 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- Coordinator: the `[tac]`, `[ago]` and `[fp8]` `enabled` flags are honoured, and the joint planner only assumes FP8 when FP8 is enabled (#27)
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench

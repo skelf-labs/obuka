@@ -414,6 +414,19 @@ impl CoordinatorClient {
 
     /// Request plans from coordinator.
     pub async fn request_plans(&self) -> Result<LocalPlanBundle, String> {
+        self.request_plans_for(vec![PlanType::Tac, PlanType::Ago, PlanType::Fp8])
+            .await
+    }
+
+    /// Fetch one feature, preserving an explicit disabled response from the coordinator.
+    pub async fn request_plan(&self, plan_type: PlanType) -> Result<LocalPlanBundle, String> {
+        self.request_plans_for(vec![plan_type]).await
+    }
+
+    async fn request_plans_for(
+        &self,
+        plan_types: Vec<PlanType>,
+    ) -> Result<LocalPlanBundle, String> {
         if !self.is_connected_internal()? {
             return Err("not connected".to_string());
         }
@@ -423,7 +436,7 @@ impl CoordinatorClient {
         let request = AgentRequest::RequestPlan(RequestPlanRequest {
             node_id: self.node_id.clone(),
             run_id: None,
-            plan_types: vec![PlanType::Tac, PlanType::Ago, PlanType::Fp8],
+            plan_types,
             current_versions: vec![],
         });
 
