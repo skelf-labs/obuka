@@ -7,6 +7,9 @@ reaches 1.0.
 
 ## [Unreleased]
 
+### Fixed
+- Bench: an arm's `planner` setting now configures the coordinator, so independent and joint arms really differ (#28)
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** Python 3.10 is no longer supported. The SDK (`python/`) and the bench

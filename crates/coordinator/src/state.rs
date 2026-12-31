@@ -117,10 +117,13 @@ impl CoordinatorState {
     }
 
     /// Enable/disable cross-aware joint planning (used for ablation experiments).
-    /// Wired into the messaging handler once the per-feature toggle lands.
-    #[allow(dead_code)]
     pub fn set_joint_enabled(&mut self, enabled: bool) {
         self.joint_enabled = enabled;
+    }
+
+    /// Whether cross-aware joint planning is active.
+    pub fn joint_enabled(&self) -> bool {
+        self.joint_enabled
     }
 
     /// Most recent joint-planner decision, if any.
@@ -597,7 +600,44 @@ mod tests {
             indep_bucket, joint_bucket,
             "disabling joint planning must change the AGO bucket"
         );
+        let world_size: u32 = 8 * 8;
+        let expected_indep = AgoPlanner::new()
+            .generate_plan(None, world_size, state.ago_version)
+            .buckets
+            .bucket_size_bytes;
+        assert_eq!(
+            indep_bucket, expected_indep,
+            "with joint planning off the AGO bucket must be the independent AgoPlanner's"
+        );
         assert!(state.last_joint_decision().is_some()); // last decision retained, not recomputed
+    }
+
+    #[test]
+    fn joint_planning_false_leaves_independent_ago_bucket() {
+        let mut state = create_test_state();
+        state.set_joint_enabled(false);
+        for i in 0..8 {
+            let id = format!("node-{i}");
+            state
+                .submit_topology(id.clone(), node_with_gpus(&id, 8))
+                .unwrap();
+        }
+
+        state.trigger_replan().unwrap();
+        let bucket = state.get_generated_ago().unwrap().buckets.bucket_size_bytes;
+        let world_size: u32 = 8 * 8;
+        let expected = AgoPlanner::new()
+            .generate_plan(None, world_size, state.ago_version)
+            .buckets
+            .bucket_size_bytes;
+        assert_eq!(
+            bucket, expected,
+            "joint_planning = false must leave the independent AgoPlanner bucket in place"
+        );
+        assert!(
+            state.last_joint_decision().is_none(),
+            "joint planner must not run when joint planning is off"
+        );
     }
 
     #[test]

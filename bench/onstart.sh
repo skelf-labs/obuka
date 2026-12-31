@@ -58,14 +58,11 @@ cargo build --release --workspace >/tmp/build.log 2>&1 || { log "build failed"; 
 pip install -q -e python || true
 
 log "starting coordinator + agent"
-cat > /tmp/coordinator.toml <<EOF
-node_id = "coordinator-1"
-[coordinator]
-admin_addr = "0.0.0.0:8080"
-nng_addr = "tcp://0.0.0.0:9000"
-[storage]
-data_dir = "/var/lib/gpu-aware/coordinator"
-EOF
+# The bench package is not installed on the instance (only the Python SDK is),
+# so put bench/ on PYTHONPATH. planner=independent -> joint_planning = false.
+PYTHONPATH="$WORK/bench${PYTHONPATH:+:$PYTHONPATH}" \
+  python3 -m obuka_bench.coordinator_toml "${OBUKA_PLANNER:-independent}" \
+  > /tmp/coordinator.toml
 cat > /tmp/agent.toml <<EOF
 node_id = "gpu-node-1"
 [agent]

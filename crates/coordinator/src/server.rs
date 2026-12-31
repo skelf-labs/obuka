@@ -178,6 +178,10 @@ pub async fn run(
         config.node_id.clone(),
         store.clone(),
     )));
+    coordinator
+        .write()
+        .await
+        .set_joint_enabled(config.coordinator.joint_planning);
 
     // Load persisted state
     {
@@ -596,6 +600,7 @@ async fn status(State(state): State<Arc<AppState>>) -> impl IntoResponse {
         leader_id,
         connected_agents: coordinator.agent_count(),
         plan_versions: coordinator.plan_versions(),
+        joint_planning: coordinator.joint_enabled(),
     };
     Json(status)
 }
@@ -849,6 +854,13 @@ pub struct ClusterStatus {
     pub leader_id: Option<String>,
     pub connected_agents: usize,
     pub plan_versions: PlanVersions,
+    /// Whether cross-aware joint planning is active.
+    #[serde(default = "default_joint_planning")]
+    pub joint_planning: bool,
+}
+
+fn default_joint_planning() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

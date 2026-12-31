@@ -138,6 +138,10 @@ pub struct CoordinatorConfig {
     #[serde(default = "default_true")]
     pub leader_only_writes: bool,
 
+    /// Cross-aware joint planning (false = independent TAC/AGO/FP8 planners).
+    #[serde(default = "default_true")]
+    pub joint_planning: bool,
+
     /// Heartbeat interval in milliseconds.
     #[serde(default = "default_heartbeat_ms")]
     pub heartbeat_ms: u64,
@@ -188,6 +192,7 @@ impl Default for CoordinatorConfig {
             nng_addr: default_nng_addr(),
             raft_peers: Vec::new(),
             leader_only_writes: true,
+            joint_planning: true,
             heartbeat_ms: default_heartbeat_ms(),
             election_timeout_ms: default_election_timeout_ms(),
             api_key: None,
@@ -624,6 +629,40 @@ mod tests {
         assert_eq!(config.coordinator.admin_addr, "0.0.0.0:8081");
         assert_eq!(config.coordinator.raft_peers.len(), 2);
         assert_eq!(config.tac.topology_refresh_sec, 600);
+        assert!(
+            config.coordinator.joint_planning,
+            "joint_planning defaults to true when the key is omitted"
+        );
+    }
+
+    #[test]
+    fn test_parse_joint_planning() {
+        let without_key = r#"
+            node_id = "coordinator-1"
+
+            [coordinator]
+            admin_addr = "0.0.0.0:8081"
+        "#;
+        let config = Config::parse_toml(without_key).unwrap();
+        assert!(config.coordinator.joint_planning);
+
+        let with_false = r#"
+            node_id = "coordinator-1"
+
+            [coordinator]
+            joint_planning = false
+        "#;
+        let config = Config::parse_toml(with_false).unwrap();
+        assert!(!config.coordinator.joint_planning);
+
+        let with_true = r#"
+            node_id = "coordinator-1"
+
+            [coordinator]
+            joint_planning = true
+        "#;
+        let config = Config::parse_toml(with_true).unwrap();
+        assert!(config.coordinator.joint_planning);
     }
 
     #[test]

@@ -22,6 +22,7 @@ import json
 import os
 import socket
 import time
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -153,6 +154,8 @@ def train_and_measure(cfg: ArmConfig) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         feature_status["session"] = f"unavailable: {exc}"
 
+    coordinator_planner, planner_mismatch = _coordinator_planner_status(cfg.planner)
+
     # Minimal transformer block — Q/K/V are *explicit* nn.Linear modules so the
     # FP8 SDK can swap every GEMM (PyTorch's nn.MultiheadAttention stores QKV
     # as a single Parameter, not nn.Linear, so it can't be swapped — that
@@ -269,6 +272,8 @@ def train_and_measure(cfg: ArmConfig) -> dict[str, Any]:
         "seed": cfg.seed,
         "features": cfg.features,
         "planner": cfg.planner,
+        "coordinator_planner": coordinator_planner,
+        "planner_mismatch": planner_mismatch,
         "device": device,
         "param_count": params,
         "avg_step_time_s": avg_step,
@@ -281,6 +286,23 @@ def train_and_measure(cfg: ArmConfig) -> dict[str, Any]:
         "host": socket.gethostname(),
         "timestamp": time.time(),
     }
+
+
+def _coordinator_planner_status(expected: str) -> tuple[str, bool]:
+    """Read the planner mode the coordinator reports on ``/status``.
+
+    Returns ``(coordinator_planner, planner_mismatch)``. If ``/status`` is
+    unreachable the mode is ``"unavailable"`` and the run continues.
+    """
+    base = os.environ.get("OBUKA_COORDINATOR_ADMIN", "http://127.0.0.1:8080").rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{base}/status", timeout=2) as resp:
+            payload = json.loads(resp.read().decode())
+        joint = bool(payload.get("joint_planning", True))
+        reported = "joint" if joint else "independent"
+        return reported, reported != expected
+    except Exception:  # noqa: BLE001 - status is diagnostic; never fail the run
+        return "unavailable", False
 
 
 def _upload_results(cfg: ArmConfig, result: dict[str, Any]) -> None:
@@ -324,6 +346,10 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - always emit a result so the sweep unblocks
         result = {"run_id": cfg.run_id, "arm": cfg.arm, "status": "error", "error": str(exc)}
         print(f"[runner] ERROR: {exc}")
+    if "coordinator_planner" not in result:
+        reported, mismatch = _coordinator_planner_status(cfg.planner)
+        result["coordinator_planner"] = reported
+        result["planner_mismatch"] = mismatch
     _upload_results(cfg, result)
     return 0
 
