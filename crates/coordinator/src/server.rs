@@ -174,10 +174,9 @@ pub async fn run(
     );
 
     // Create coordinator state with persistent store
-    let coordinator = Arc::new(RwLock::new(CoordinatorState::with_store(
-        config.node_id.clone(),
-        store.clone(),
-    )));
+    let mut coordinator = CoordinatorState::with_store(config.node_id.clone(), store.clone());
+    coordinator.set_feature_flags(config.tac.enabled, config.ago.enabled, config.fp8.enabled);
+    let coordinator = Arc::new(RwLock::new(coordinator));
 
     // Load persisted state
     {

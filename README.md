@@ -91,7 +91,7 @@ measurements.
 - **The benchmark model is synthetic.** "gpt-350m" in `bench/runner.py` is 24 transformer blocks (302 M parameters) fed one fixed random tensor with a placeholder loss (`out.pow(2).mean()`); there is no embedding, LM head or data. The final losses in the receipts say nothing about training quality.
 - **The coordinator's plans do not reach the SDK.** The coordinator serialises its planner structs (`crates/coordinator/src/planner/{tac,ago,fp8}.rs`), but the agent parses the bytes as the differently shaped `gpu_aware_protocol::plans` structs (`crates/agent/src/ffi.rs`) and swallows the parse error. At this commit the SDK therefore receives no TAC rings (so `nccl_env_from_plan` sets no NCCL variables), no AGO buckets (DDP keeps its 25 MB default) and a disabled FP8 policy (the bench runner forces FP8 on regardless). The receipts do not record which commit ran, so which of the three features actually acted in the 2.51× arm is not established; with this code it would be FP8 plus the AGO comm hook. Tracked in [#26](https://github.com/skelf-labs/obuka/issues/26).
 - **The "independent" and "joint" arms are not configured differently.** `bench/runner.py` records `OBUKA_PLANNER`, but nothing passes it to the coordinator, which always plans jointly (`crates/coordinator/src/state.rs`). The 2.51× ("independent") and 0.70× ("joint") arms differ by host, not by planner ([#28](https://github.com/skelf-labs/obuka/issues/28)).
-- **The joint planner has not shown a win.** Its only live run measured 0.70× (1077.8 ms/step, final loss 1.20) on a different host from the 2.51× run. It also uses a default 1.3 B-parameter profile because `bench/runner.py` does not push the real model size, and it always assumes FP8 is on ([#27](https://github.com/skelf-labs/obuka/issues/27), [#35](https://github.com/skelf-labs/obuka/issues/35)).
+- **The joint planner has not shown a win.** Its only live run measured 0.70× (1077.8 ms/step, final loss 1.20) on a different host from the 2.51× run. It also uses a default 1.3 B-parameter profile because `bench/runner.py` does not push the real model size ([#35](https://github.com/skelf-labs/obuka/issues/35)). Its FP8 assumption follows `[fp8].enabled`. Only the AGO bucket is co-tuned; the modeled collective is not applied to TAC, which keeps its independently generated rings, trees and hierarchy. Predicted speedup describes the full modeled decision, not the applied plans.
 - **AGO alone gave no speedup** on 2× RTX 3090 PCIe (0.996×, a null result).
 - **AMD FP8 is simulated.** `python/gpu_aware/fp8.py:_apply_amd_fp8` clamps to the E4M3 range in full precision; it gives no speedup. FP8 is real only on NVIDIA Ada/Hopper via Transformer Engine.
 - **FSDP overlap is a no-op** (`configure_fsdp_overlap` is `pass`); AGO helps DDP only ([#34](https://github.com/skelf-labs/obuka/issues/34)).
@@ -213,6 +213,10 @@ EOF
 # Run
 ./target/release/gpu-aware-coordinator --config coordinator.toml serve
 ```
+
+Setting `[tac]`, `[ago]` or `[fp8]` `enabled = false` suppresses that feature's
+plans. Feature-specific TAC/AGO fetches through the agent report a disabled error;
+the FP8 policy reports `enabled: false`. Bulk plan fetches return enabled plans only.
 
 ### Run Agent
 

@@ -91,9 +91,17 @@ fn find_available_port() -> u16 {
 /// ("Address in use"). Retry with fresh ports if the process exits during
 /// startup.
 pub async fn start_coordinator() -> TestCoordinator {
+    start_coordinator_with_feature_flags(true, true, true).await
+}
+
+pub async fn start_coordinator_with_feature_flags(
+    tac: bool,
+    ago: bool,
+    fp8: bool,
+) -> TestCoordinator {
     let mut last_err = String::new();
     for attempt in 1..=3 {
-        match start_coordinator_once().await {
+        match start_coordinator_once(tac, ago, fp8).await {
             Ok(coordinator) => return coordinator,
             Err(e) => {
                 eprintln!("Coordinator start attempt {} failed: {}", attempt, e);
@@ -104,7 +112,11 @@ pub async fn start_coordinator() -> TestCoordinator {
     panic!("Coordinator failed to start after 3 attempts: {}", last_err);
 }
 
-async fn start_coordinator_once() -> Result<TestCoordinator, String> {
+async fn start_coordinator_once(
+    tac: bool,
+    ago: bool,
+    fp8: bool,
+) -> Result<TestCoordinator, String> {
     let http_port = find_available_port();
     let nng_port = find_available_port();
 
@@ -126,13 +138,13 @@ nng_addr = "tcp://127.0.0.1:{}"
 data_dir = "{}"
 
 [tac]
-enabled = true
+enabled = {tac}
 
 [ago]
-enabled = true
+enabled = {ago}
 
 [fp8]
-enabled = true
+enabled = {fp8}
 "#,
         http_port,
         nng_port,

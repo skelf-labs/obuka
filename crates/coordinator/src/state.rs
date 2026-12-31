@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tracing::{debug, info};
 
-use gpu_aware_common::types::{NodeId, TopologySnapshot, Version};
+use gpu_aware_common::types::{NodeId, PlanType, TopologySnapshot, Version};
 use gpu_aware_protocol::plans::{AgoPlan, Fp8Plan, TacPlan};
 
 use crate::planner::{AgoPlanner, Fp8Planner, JointDecision, JointPlanner, TacPlanner};
@@ -51,6 +51,11 @@ pub struct CoordinatorState {
 
     /// Generated FP8 plan (from planner).
     generated_fp8: Option<crate::planner::fp8::Fp8Plan>,
+
+    /// Feature flags from the coordinator configuration.
+    tac_enabled: bool,
+    ago_enabled: bool,
+    fp8_enabled: bool,
 
     /// TAC planner.
     tac_planner: TacPlanner,
@@ -107,12 +112,45 @@ impl CoordinatorState {
             generated_tac: None,
             generated_ago: None,
             generated_fp8: None,
+            tac_enabled: true,
+            ago_enabled: true,
+            fp8_enabled: true,
             tac_planner: TacPlanner::new(),
             ago_planner: AgoPlanner::new(),
             fp8_planner: Fp8Planner::new(),
             joint_planner: JointPlanner::default_model(),
             joint_enabled: true,
             last_joint_decision: None,
+        }
+    }
+
+    /// Apply feature flags, clearing disabled plans without advancing their versions.
+    pub fn set_feature_flags(&mut self, tac: bool, ago: bool, fp8: bool) {
+        self.tac_enabled = tac;
+        self.ago_enabled = ago;
+        self.fp8_enabled = fp8;
+        self.joint_planner.set_fp8(fp8);
+        self.last_joint_decision = None;
+        if !tac {
+            self.tac_plan = None;
+            self.generated_tac = None;
+        }
+        if !ago {
+            self.ago_plan = None;
+            self.generated_ago = None;
+        }
+        if !fp8 {
+            self.fp8_plan = None;
+            self.generated_fp8 = None;
+        }
+    }
+
+    /// Whether a feature is enabled by coordinator configuration.
+    pub fn feature_enabled(&self, plan_type: PlanType) -> bool {
+        match plan_type {
+            PlanType::Tac => self.tac_enabled,
+            PlanType::Ago => self.ago_enabled,
+            PlanType::Fp8 => self.fp8_enabled,
         }
     }
 
@@ -162,7 +200,6 @@ impl CoordinatorState {
 
         // Load plan versions
         let versions = store.get_all_plan_versions().await;
-        use gpu_aware_common::types::PlanType;
         if let Some(&v) = versions.get(&PlanType::Tac) {
             self.tac_version = v;
         }
@@ -241,8 +278,10 @@ impl CoordinatorState {
 
         self.topologies.insert(node_id.clone(), topology);
 
-        // Increment version
-        self.tac_version += 1;
+        // Disabled features must not advance their plan versions.
+        if self.tac_enabled {
+            self.tac_version += 1;
+        }
 
         Ok(self.tac_version)
     }
@@ -305,7 +344,7 @@ impl CoordinatorState {
         );
 
         // Generate TAC plan if we have topologies
-        if !self.topologies.is_empty() {
+        if self.tac_enabled && !self.topologies.is_empty() {
             self.tac_version += 1;
             match self
                 .tac_planner
@@ -326,46 +365,50 @@ impl CoordinatorState {
             }
         }
 
-        // Generate AGO plan
-        self.ago_version += 1;
-        let world_size = self.topologies.values().map(|t| t.gpus.len() as u32).sum();
-        let mut ago_plan = self
-            .ago_planner
-            .generate_plan(None, world_size, self.ago_version);
+        if self.ago_enabled {
+            self.ago_version += 1;
+            let world_size = self.topologies.values().map(|t| t.gpus.len() as u32).sum();
+            let mut ago_plan = self
+                .ago_planner
+                .generate_plan(None, world_size, self.ago_version);
 
-        // Cross-aware joint planning: co-tune the AGO bucket size against the
-        // topology + FP8 setting (the Python comm-hook consumes this directly).
-        // When disabled, the independent AgoPlanner output stands (ablation).
-        if self.joint_enabled {
-            if let Some(decision) = self.joint_planner.decide(&self.topologies) {
-                ago_plan.buckets.bucket_size_bytes = decision.bucket_bytes();
-                info!(
-                    bucket_bytes = decision.bucket_bytes(),
-                    collective = ?decision.collective,
-                    predicted_speedup = decision.predicted_speedup,
-                    "Joint planner co-tuned AGO bucket"
-                );
-                self.last_joint_decision = Some(decision);
+            // Only the AGO bucket is co-tuned against topology + FP8. The
+            // modeled collective is not applied: TAC has no algorithm selector
+            // and retains its independent rings/trees/hierarchical configuration.
+            // Predicted speedup describes the model's full decision, not the
+            // applied plans. With joint planning off, the independent bucket stands.
+            if self.joint_enabled {
+                if let Some(decision) = self.joint_planner.decide(&self.topologies) {
+                    ago_plan.buckets.bucket_size_bytes = decision.bucket_bytes();
+                    info!(
+                        bucket_bytes = decision.bucket_bytes(),
+                        collective = ?decision.collective,
+                        predicted_speedup = decision.predicted_speedup,
+                        "Joint planner co-tuned AGO bucket"
+                    );
+                    self.last_joint_decision = Some(decision);
+                }
             }
+
+            info!(
+                plan_id = %ago_plan.plan_id,
+                bucket_size = ago_plan.buckets.bucket_size_bytes,
+                joint = self.joint_enabled,
+                "Generated AGO plan"
+            );
+            self.generated_ago = Some(ago_plan);
         }
 
-        info!(
-            plan_id = %ago_plan.plan_id,
-            bucket_size = ago_plan.buckets.bucket_size_bytes,
-            joint = self.joint_enabled,
-            "Generated AGO plan"
-        );
-        self.generated_ago = Some(ago_plan);
-
-        // Generate FP8 plan
-        self.fp8_version += 1;
-        let fp8_plan = self.fp8_planner.generate_plan(None, self.fp8_version);
-        info!(
-            plan_id = %fp8_plan.plan_id,
-            format = ?fp8_plan.format_config.forward_format,
-            "Generated FP8 plan"
-        );
-        self.generated_fp8 = Some(fp8_plan);
+        if self.fp8_enabled {
+            self.fp8_version += 1;
+            let fp8_plan = self.fp8_planner.generate_plan(None, self.fp8_version);
+            info!(
+                plan_id = %fp8_plan.plan_id,
+                format = ?fp8_plan.format_config.forward_format,
+                "Generated FP8 plan"
+            );
+            self.generated_fp8 = Some(fp8_plan);
+        }
 
         Ok(())
     }
@@ -499,6 +542,9 @@ mod tests {
             generated_tac: None,
             generated_ago: None,
             generated_fp8: None,
+            tac_enabled: true,
+            ago_enabled: true,
+            fp8_enabled: true,
             tac_planner: TacPlanner::new(),
             ago_planner: AgoPlanner::new(),
             fp8_planner: Fp8Planner::new(),
@@ -598,6 +644,101 @@ mod tests {
             "disabling joint planning must change the AGO bucket"
         );
         assert!(state.last_joint_decision().is_some()); // last decision retained, not recomputed
+    }
+
+    #[test]
+    fn joint_planner_fp8_assumption_follows_config() {
+        let mut state = create_test_state();
+        // This topology selects different bucket candidates with and without FP8.
+        for i in 0..2 {
+            let id = format!("node-{i}");
+            state
+                .submit_topology(id.clone(), node_with_gpus(&id, 2))
+                .unwrap();
+        }
+        state.trigger_replan().unwrap();
+        let fp8_decision = *state.last_joint_decision().unwrap();
+        assert!(fp8_decision.fp8);
+        let fp8_version = state.plan_versions().fp8;
+
+        let config = gpu_aware_common::config::Config::parse_toml(
+            "node_id = 'test'\n[fp8]\nenabled = false",
+        )
+        .unwrap();
+        state.set_feature_flags(config.tac.enabled, config.ago.enabled, config.fp8.enabled);
+        state.trigger_replan().unwrap();
+
+        let decision = state.last_joint_decision().unwrap();
+        assert!(!decision.fp8);
+        assert_ne!(decision.bucket_bytes(), fp8_decision.bucket_bytes());
+        assert_eq!(
+            state.get_generated_ago().unwrap().buckets.bucket_size_bytes,
+            decision.bucket_bytes()
+        );
+        assert!(state.get_generated_fp8().is_none());
+        assert_eq!(state.plan_versions().fp8, fp8_version);
+    }
+
+    #[test]
+    fn disabled_tac_produces_no_plan_or_version_bump() {
+        let config = gpu_aware_common::config::Config::parse_toml(
+            "node_id = 'test'\n[tac]\nenabled = false",
+        )
+        .unwrap();
+        let mut state = create_test_state();
+        state.set_feature_flags(config.tac.enabled, config.ago.enabled, config.fp8.enabled);
+        state
+            .submit_topology("node-0".into(), create_test_topology("node-0"))
+            .unwrap();
+        state.trigger_replan().unwrap();
+
+        assert!(state.get_generated_tac().is_none());
+        assert!(state.get_tac_plan_data().is_none());
+        assert_eq!(state.plan_versions().tac, 0);
+        assert!(state.get_generated_ago().is_some());
+        assert!(state.get_generated_fp8().is_some());
+    }
+
+    #[test]
+    fn feature_flags_clear_existing_plans_and_preserve_disabled_versions() {
+        for tac in [false, true] {
+            for ago in [false, true] {
+                for fp8 in [false, true] {
+                    let mut state = create_test_state();
+                    let topology = create_test_topology("node-0");
+                    state
+                        .submit_topology("node-0".into(), topology.clone())
+                        .unwrap();
+                    state.trigger_replan().unwrap();
+                    let before = state.plan_versions();
+
+                    state.set_feature_flags(tac, ago, fp8);
+                    // Clearing takes effect immediately, before another replan.
+                    assert_eq!(state.get_tac_plan_data().is_some(), tac);
+                    assert_eq!(state.get_ago_plan_data().is_some(), ago);
+                    assert_eq!(state.get_fp8_plan_data().is_some(), fp8);
+                    assert!(state.last_joint_decision().is_none());
+
+                    state.submit_topology("node-0".into(), topology).unwrap();
+                    state.trigger_replan().unwrap();
+                    let after = state.plan_versions();
+                    assert_eq!(state.get_generated_tac().is_some(), tac);
+                    assert_eq!(state.get_generated_ago().is_some(), ago);
+                    assert_eq!(state.get_generated_fp8().is_some(), fp8);
+                    assert_eq!(after.tac, before.tac + if tac { 2 } else { 0 });
+                    assert_eq!(after.ago, before.ago + u64::from(ago));
+                    assert_eq!(after.fp8, before.fp8 + u64::from(fp8));
+                    assert_eq!(state.last_joint_decision().is_some(), ago);
+
+                    state.set_feature_flags(true, true, true);
+                    state.trigger_replan().unwrap();
+                    assert!(state.get_generated_tac().is_some());
+                    assert!(state.get_generated_ago().is_some());
+                    assert!(state.get_generated_fp8().is_some());
+                    assert!(state.last_joint_decision().unwrap().fp8);
+                }
+            }
+        }
     }
 
     #[test]
